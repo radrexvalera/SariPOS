@@ -8,15 +8,16 @@ import { Card } from './Welcome';
 const redirect = (path) => `${window.location.origin}${path}`;
 
 /**
- * Email sign-in for store owners and the landlord. Accounts are invited: the
- * landlord adds a store with the owner's email, the owner signs up with that
- * email and confirms it, and the account is linked to the store automatically.
- * The very first account created becomes the landlord.
+ * Email sign-in for store owners and the platform admin.
+ * A new business signs up here, confirms its email, then creates its store
+ * (free trial). If the platform admin already set up the store with this
+ * email, the account is linked to it instead. The very first account created
+ * on a new SarapPOS server becomes the platform admin.
  */
 export default function Account() {
-  const { accountEmail, recovery, endRecovery, reload, unlinkedAccount } = useAuth();
+  const { accountEmail, recovery, endRecovery, reload } = useAuth();
   const navigate = useNavigate();
-  const [mode, setMode] = useState('signin'); // signin | signup | reset
+  const [mode, setMode] = useState(() => (new URLSearchParams(window.location.search).has('signup') ? 'signup' : 'signin')); // signin | signup | reset
   const [f, setF] = useState({ email: '', password: '', password2: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +25,7 @@ export default function Account() {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   if (recovery) return <NewPassword onDone={() => { endRecovery(); navigate('/', { replace: true }); }} />;
-  if (accountEmail && !unlinkedAccount) return <Navigate to="/" replace />;
+  if (accountEmail) return <Navigate to="/" replace />;
 
   async function submit(e) {
     e.preventDefault();
@@ -55,10 +56,10 @@ export default function Account() {
     setBusy(false);
   }
 
-  const titles = { signin: 'Owner sign-in', signup: 'Create your account', reset: 'Forgot password' };
+  const titles = { signin: 'Owner sign-in', signup: 'Start your free trial', reset: 'Forgot password' };
   const subtitles = {
-    signin: 'For store owners and the landlord.',
-    signup: 'Use the email your landlord registered for your store.',
+    signin: 'For store owners. Staff log in with their PIN on the store’s device.',
+    signup: 'Create your account, then set up your store. If SarapPOS already set up your store, use that email.',
     reset: 'We will email you a link.',
   };
 
@@ -78,7 +79,7 @@ export default function Account() {
       </form>
       <div className="mt-5 flex flex-col items-center gap-2 text-sm">
         {mode !== 'signin' && <button className="font-medium text-brand-700" onClick={() => { setMode('signin'); setError(''); setSent(''); }}>I have an account</button>}
-        {mode === 'signin' && <button className="font-medium text-brand-700" onClick={() => { setMode('signup'); setError(''); }}>New owner? Create your account</button>}
+        {mode === 'signin' && <button className="font-medium text-brand-700" onClick={() => { setMode('signup'); setError(''); }}>New to SarapPOS? Start a free trial</button>}
         {mode === 'signin' && <button className="text-slate-500 hover:text-slate-800" onClick={() => { setMode('reset'); setError(''); }}>Forgot password?</button>}
         <Link to="/" className="mt-2 text-slate-500 hover:text-slate-800">Back</Link>
       </div>

@@ -6,6 +6,7 @@ import Layout from './Layout';
 import Login from './pages/Login';
 import { Welcome, Join, Card } from './pages/Welcome';
 import Account from './pages/Account';
+import Subscription from './pages/Subscription';
 
 const Register = lazy(() => import('./pages/pos/Register'));
 const Receipts = lazy(() => import('./pages/pos/Receipts'));
@@ -26,7 +27,8 @@ const Payroll = lazy(() => import('./pages/admin/Payroll'));
 const PayrollRun = lazy(() => import('./pages/admin/PayrollRun'));
 const Settings = lazy(() => import('./pages/admin/Settings'));
 const PrinterSetup = lazy(() => import('./pages/PrinterSetup'));
-const Landlord = lazy(() => import('./pages/landlord/Landlord'));
+const Platform = lazy(() => import('./pages/platform/Platform'));
+const CreateStore = lazy(() => import('./pages/CreateStore'));
 
 function Guard({ role, children }) {
   const { can } = useAuth();
@@ -38,11 +40,11 @@ function Message({ title, children }) {
 }
 
 export default function App() {
-  const { loading, error, me, store, user, isAdmin, via, reload, signOut, leaveStore } = useAuth();
+  const { loading, error, me, store, user, isAdmin, via, reload, signOut, leaveStore, blocked, level, accountEmail } = useAuth();
   if (error === 'config') {
     return (
       <Message title="Almost there">
-        <p>SariPOS is not connected to its database yet. Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> (in <code>.env.local</code>, or in the Netlify site settings) and build again.</p>
+        <p>SarapPOS is not connected to its database yet. Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> (in <code>.env.local</code>, or in the Netlify site settings) and build again.</p>
       </Message>
     );
   }
@@ -59,7 +61,8 @@ export default function App() {
   const common = [
     <Route key="account" path="/account" element={<Account />} />,
     <Route key="join" path="/join/:code" element={<Join />} />,
-    <Route key="landlord" path="/landlord/*" element={isAdmin && via === 'account' ? <Landlord /> : <Navigate to="/account" replace />} />,
+    <Route key="platform" path="/platform/*" element={isAdmin && via === 'account' ? <Platform /> : <Navigate to="/account" replace />} />,
+    <Route key="landlord" path="/landlord/*" element={<Navigate to="/platform" replace />} />,
   ];
 
   return (
@@ -67,20 +70,44 @@ export default function App() {
       <Routes>
         {common}
         {!store ? (
-          <Route path="*" element={isAdmin && via === 'account' ? <Navigate to="/landlord" replace /> : <Welcome />} />
+          <Route path="*" element={isAdmin && via === 'account' ? <Navigate to="/platform" replace />
+            : accountEmail ? <CreateStore /> : <Welcome />} />
         ) : !store.active ? (
           <Route path="*" element={
             <Message title={store.name}>
-              <p>This store is suspended. Please contact your landlord.</p>
+              <p>This store is suspended. Please contact SarapPOS.</p>
               {via === 'account' ? <button className="btn-secondary w-full" onClick={signOut}>Sign out</button>
                 : <button className="btn-secondary w-full" onClick={leaveStore}>Unlink this device</button>}
             </Message>
           } />
+        ) : blocked ? (
+          /* Subscription ended: the database refuses store functions until it is paid. */
+          <Route path="*" element={via === 'account' && level >= 3 ? (
+            <div className="min-h-full bg-slate-50 p-4 sm:p-6">
+              <div className="mx-auto max-w-3xl">
+                <div className="mb-5 flex items-center gap-3">
+                  <img src="/favicon.svg" alt="" className="h-9 w-9" />
+                  <div className="min-w-0 flex-1">
+                    <h1 className="truncate text-lg font-bold text-slate-900">{store.name}</h1>
+                    <p className="text-sm text-red-700">Your SarapPOS subscription has ended. Your data is safe; pay to continue.</p>
+                  </div>
+                  <button className="btn-secondary btn-sm" onClick={signOut}>Sign out</button>
+                </div>
+                <Subscription embedded />
+              </div>
+            </div>
+          ) : (
+            <Message title={store.name}>
+              <p>This store’s SarapPOS subscription has ended. The owner can renew it by signing in with their email.</p>
+              {via === 'account' ? <button className="btn-secondary w-full" onClick={signOut}>Sign out</button>
+                : <button className="btn-secondary w-full" onClick={signOut}>Log out</button>}
+            </Message>
+          )} />
         ) : (
           /* The time clock kiosk works without anyone logged in. */
           <Route path="/timeclock" element={<TimeClock />} />
         )}
-        {!store?.active ? null : !user ? (
+        {!store?.active || blocked ? null : !user ? (
           <Route path="*" element={<Login />} />
         ) : (
           <Route element={<Layout />}>
@@ -102,6 +129,7 @@ export default function App() {
             <Route path="admin/payroll" element={<Guard role="owner"><Payroll /></Guard>} />
             <Route path="admin/payroll/:id" element={<Guard role="owner"><PayrollRun /></Guard>} />
             <Route path="admin/settings" element={<Guard role="owner"><Settings /></Guard>} />
+            <Route path="subscription" element={<Guard role="owner"><Subscription /></Guard>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         )}

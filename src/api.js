@@ -389,12 +389,22 @@ const ROUTES = [
     return OK;
   }],
 
-  /* landlord */
-  ['GET', '/landlord/stores', (_, __, q) => rpc('landlord_stores', { p_from: q.get('from'), p_to: q.get('to') })],
-  ['POST', '/landlord/stores', (_, b) => rpc('landlord_create_store', { p: b })],
-  ['PUT', '/landlord/stores/:id', ({ id }, b) => rpc('landlord_update_store', { p_store: id, p: b })],
-  ['POST', '/landlord/stores/:id/owner-pin', async ({ id }, b) => ({ owner: await rpc('landlord_set_owner_pin', { p_store: id, p_pin: b.pin }) })],
-  ['POST', '/landlord/stores/:id/join-code', async ({ id }) => ({ join_code: await rpc('rotate_join_code', { p_store: id }) })],
+  /* platform admin (the SarapPOS operator) */
+  ['GET', '/platform/overview', (_, __, q) => rpc('platform_overview', { p_from: q.get('from'), p_to: q.get('to') })],
+  ['POST', '/platform/stores', (_, b) => rpc('platform_create_store', { p: b })],
+  ['PUT', '/platform/stores/:id', ({ id }, b) => rpc('platform_update_store', { p_store: id, p: b })],
+  ['POST', '/platform/stores/:id/owner-pin', async ({ id }, b) => ({ owner: await rpc('platform_set_owner_pin', { p_store: id, p_pin: b.pin }) })],
+  ['POST', '/platform/stores/:id/join-code', async ({ id }) => ({ join_code: await rpc('rotate_join_code', { p_store: id }) })],
+  ['POST', '/platform/stores/:id/payments', ({ id }, b) => rpc('platform_record_payment', { p_store: id, p: b })],
+  ['DELETE', '/platform/payments/:id', ({ id }) => rpc('platform_delete_payment', { p_payment: id })],
+  ['POST', '/platform/plans', (_, b) => rpc('platform_save_plan', { p: b })],
+  ['PUT', '/platform/plans/:id', ({ id }, b) => rpc('platform_save_plan', { p: { ...b, id } })],
+  ['PUT', '/platform/settings', (_, b) => rpc('platform_save_settings', { p: b })],
+
+  /* subscription and sign-up (store owners) */
+  ['GET', '/subscription', () => rpc('my_subscription')],
+  ['GET', '/signup-options', () => rpc('signup_options')],
+  ['POST', '/my-store', (_, b) => rpc('create_my_store', { p: b })],
 
   /* devices (owner) */
   ['GET', '/devices', async () => {
@@ -450,4 +460,5 @@ export const session$ = {
   pinLogin: async (pin) => okOrThrow(await rpc('pin_login', { p_pin: pin })).me,
   pinLogout: () => rpc('pin_logout'),
   claimInvites: () => rpc('claim_invites'),
+  createStore: (form) => rpc('create_my_store', { p: form }),
 };

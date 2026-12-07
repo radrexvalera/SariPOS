@@ -67,31 +67,25 @@ function JoinForm({ initial = '' }) {
 
 /** A device that isn't linked to any store yet. */
 export function Welcome() {
-  const { accountEmail, signOutAccount, unlinkedAccount } = useAuth();
   const [typing, setTyping] = useState(false);
   return (
-    <Card title="SariPOS" subtitle="Point of sale and time clock">
-      {accountEmail && (
-        <div className="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          You are signed in as <b>{accountEmail}</b>, but this email is not linked to a store yet.
-          Ask your landlord to add you as the store owner with this exact email, then reload.
-          <button className="mt-2 block font-semibold underline" onClick={signOutAccount}>Sign out</button>
-        </div>
-      )}
-      {!unlinkedAccount && (typing ? <JoinForm /> : (
+    <Card title="SarapPOS" subtitle="Point of sale, time clock and payroll">
+      {typing ? <JoinForm /> : (
         <>
           <div className="flex gap-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
             <QrCode className="shrink-0 text-slate-400" size={28} />
-            <p>To use this phone or tablet for a store, <b>scan the store’s QR code</b> with the camera, or open the link the owner sent you.</p>
+            <p>Working at a store? <b>Scan the store’s QR code</b> with this phone’s camera, or open the link the owner sent you.</p>
           </div>
-          <button className="btn-secondary mt-4 w-full py-3" onClick={() => setTyping(true)}><Smartphone size={18} /> Type the store code instead</button>
+          <button className="btn-secondary mt-3 w-full py-3" onClick={() => setTyping(true)}><Smartphone size={18} /> Type the store code instead</button>
         </>
-      ))}
-      {!accountEmail && (
-        <Link to="/account" className="mt-6 flex items-center justify-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-800">
-          <Mail size={16} /> Owner or landlord? Sign in with email
-        </Link>
       )}
+      <div className="mt-6 border-t border-slate-200 pt-5 text-center">
+        <p className="text-sm text-slate-500">Own a business?</p>
+        <Link to="/account?signup" className="btn-primary mt-2 w-full py-3">Start a free trial <ArrowRight size={18} /></Link>
+        <Link to="/account" className="mt-3 flex items-center justify-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-800">
+          <Mail size={16} /> Owner sign-in
+        </Link>
+      </div>
     </Card>
   );
 }

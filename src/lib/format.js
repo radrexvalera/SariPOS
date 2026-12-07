@@ -10,7 +10,9 @@ export const money = (n, withSymbol = true) => {
 export const num = (n, d = 2) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: d });
 
 export const dateTime = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—');
-export const date = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
+// A date-only value ('2026-12-22') is a calendar day, not UTC midnight: read it as local.
+const asDate = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00`) : new Date(v));
+export const date = (iso) => (iso ? asDate(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 export const time = (iso) => (iso ? new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '—');
 
 export const minutesToHM = (m) => {

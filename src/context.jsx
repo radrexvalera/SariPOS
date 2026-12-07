@@ -11,10 +11,10 @@ export const ROLE_LEVEL = { staff: 0, cashier: 1, manager: 2, owner: 3 };
 
 /**
  * Who is using the app:
- *  me.via = 'account'  signed in with email (owner, manager, landlord)
+ *  me.via = 'account'  signed in with email (store owner or manager, or the platform admin)
  *  me.via = 'pin'      an enrolled device where someone logged in with a PIN
  *  me.via = 'device'   an enrolled device, nobody logged in (PIN screen, time clock)
- *  me.store = null     a new device / an account not linked to a store
+ *  me.store = null     a new device, or an email account without a store yet (it can create one)
  */
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ loading: true, me: null, accountEmail: null, recovery: false });
@@ -35,23 +35,12 @@ export function AuthProvider({ children }) {
         const { data: { session: acct } } = await account.auth.getSession();
         selectAccount(Boolean(acct));
         if (acct) {
-          let me = await session$.claimInvites();
-          if (!me.store && !me.is_admin) {
-            // Not linked to a store: fall back to this device's own session, if it has one.
-            const { data: { session: dev } } = await device.auth.getSession();
-            if (dev) {
-              selectAccount(false);
-              const devMe = await session$.whoami();
-              if (devMe.store) return apply(devMe, { accountEmail: acct.user.email, unlinkedAccount: true });
-              selectAccount(true);
-            }
-            me = await session$.whoami();
-          }
-          return apply(me, { accountEmail: acct.user.email, unlinkedAccount: false });
+          // Signed in with email: links any store invitation for this address.
+          return apply(await session$.claimInvites(), { accountEmail: acct.user.email });
         }
         const { data: { session: dev } } = await device.auth.getSession();
-        if (!dev) return apply(null, { accountEmail: null, unlinkedAccount: false });
-        apply(await session$.whoami(), { accountEmail: null, unlinkedAccount: false });
+        if (!dev) return apply(null, { accountEmail: null });
+        apply(await session$.whoami(), { accountEmail: null });
       } catch (e) {
         setState((s) => ({ ...s, loading: false, error: e.message }));
       }
@@ -88,6 +77,9 @@ export function AuthProvider({ children }) {
     store: me?.store || null,
     level,
     isAdmin: Boolean(me?.is_admin),
+    /** {status: free|trial|active|past_due|expired, plan, due_date, days_left, ...} */
+    subscription: me?.subscription || null,
+    blocked: me?.subscription?.status === 'expired',
     via: state.viaAccount ? 'account' : me?.via || null,
     can: (role) => loggedIn && level >= ROLE_LEVEL[role],
 
@@ -96,7 +88,7 @@ export function AuthProvider({ children }) {
       const { data: { session: dev } } = await device.auth.getSession();
       if (!dev) {
         const { error } = await device.auth.signInAnonymously();
-        if (error) throw new Error(/anonymous/i.test(error.message) ? 'Device sign-ins are turned off. Ask your landlord to enable Anonymous sign-ins in Supabase.' : error.message);
+        if (error) throw new Error(/anonymous/i.test(error.message) ? 'Device sign-ins are turned off on this SarapPOS server (Supabase: enable Anonymous sign-ins).' : error.message);
       }
       selectAccount(false);
       await session$.enroll(code, name);
@@ -127,6 +119,10 @@ export function AuthProvider({ children }) {
       await device.auth.signOut();
       localStorage.removeItem('saripos_cart');
       await load();
+    },
+    /** Self sign-up: creates a store owned by the signed-in email account. */
+    async createMyStore(form) {
+      apply(await session$.createStore(form), { accountEmail: state.accountEmail });
     },
     endRecovery: () => setState((s) => ({ ...s, recovery: false })),
     setSettings(settings) {

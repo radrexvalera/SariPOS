@@ -33,7 +33,7 @@ const Camera = forwardRef(function Camera({ className = '', onReady, mirrored = 
       if (!navigator.mediaDevices?.getUserMedia) {
         setError(window.isSecureContext
           ? 'This browser does not support camera access.'
-          : 'The camera needs a secure connection. Open SariPOS via https:// or on this computer via http://localhost.');
+          : 'The camera needs a secure connection. Open SarapPOS via https:// or on this computer via http://localhost.');
         return;
       }
       try {

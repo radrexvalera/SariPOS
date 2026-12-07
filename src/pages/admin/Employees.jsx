@@ -237,7 +237,7 @@ function EnrollFace({ emp, onClose, onDone }) {
         {Array.from({ length: SAMPLES }).map((_, i) => <div key={i} className={`h-2 flex-1 rounded-full ${i < samples.length ? 'bg-brand-600' : 'bg-slate-200'}`} />)}
       </div>
       <p className="mt-3 text-sm text-slate-600">{!models ? (msg || 'Loading face recognition…') : msg || 'Ask the employee to face the camera in good lighting, then press Start.'}</p>
-      <p className="mt-2 text-xs text-slate-400">Only a numeric face signature and one reference photo are stored on your SariPOS server.</p>
+      <p className="mt-2 text-xs text-slate-400">Only a numeric face signature and one reference photo are stored on your SarapPOS server.</p>
     </Modal>
   );
 }

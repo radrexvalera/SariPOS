@@ -45,7 +45,7 @@ async function findWritable(server) {
       if (ch.properties.write || ch.properties.writeWithoutResponse) return ch;
     }
   }
-  throw new Error('This printer has no writable Bluetooth LE channel. Use “Through the SariPOS computer” or RawBT instead.');
+  throw new Error('This printer has no writable Bluetooth LE channel. Use the RawBT app or the browser print dialog instead.');
 }
 
 async function attach(device) {
@@ -59,7 +59,7 @@ async function attach(device) {
 
 /** Ask the user to pick a printer (must be called from a click). */
 export async function bleConnect() {
-  if (!bleSupported()) throw new Error('This browser cannot use Bluetooth. Use Chrome or Edge, or print through the SariPOS computer.');
+  if (!bleSupported()) throw new Error('This browser cannot use Bluetooth. Use Chrome or Edge, or the RawBT app or the browser print dialog.');
   const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
   return attach(device);
 }

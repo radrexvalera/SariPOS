@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from '../../shared/settings.js';
 import { applyDeals } from '../../shared/deals.js';
 
 let db;
-let landlord, ownerAcct, device1, device2, stranger;
+let admin, ownerAcct, device1, device2, stranger;
 let ihaw, kape; // store json
 
 // Runs a statement that is expected to fail inside a savepoint, so the rest of
@@ -24,16 +24,16 @@ const fails = async (p, msg) => {
 
 beforeAll(async () => {
   db = await createDb();
-  landlord = await createUser(db, 'landlord@example.com');
+  admin = await createUser(db, 'admin@example.com');
   ownerAcct = await createUser(db, 'juan@example.com');
   device1 = await createUser(db);
   device2 = await createUser(db);
   stranger = await createUser(db, 'stranger@example.com');
 
-  ihaw = await as(db, landlord, (tx) => rpc(tx, 'landlord_create_store', [{
-    name: "Ciudadz's Ihaw", slug: 'ciudadzs-ihaw', business_type: 'restaurant', owner_name: 'Ciudad', owner_email: 'ciudad@example.com', pin: '1234', rent_percent: 10,
+  ihaw = await as(db, admin, (tx) => rpc(tx, 'platform_create_store', [{
+    name: "Ciudadz's Ihaw", slug: 'ciudadzs-ihaw', business_type: 'restaurant', owner_name: 'Ciudad', owner_email: 'ciudad@example.com', pin: '1234',
   }]));
-  kape = await as(db, landlord, (tx) => rpc(tx, 'landlord_create_store', [{
+  kape = await as(db, admin, (tx) => rpc(tx, 'platform_create_store', [{
     name: 'Kape ni Juan', slug: 'kape', business_type: 'coffee', owner_name: 'Juan', owner_email: 'JUAN@example.com', pin: '5555', seed_sample: true,
   }]));
   // Device 1 works for the ihaw stall, device 2 for the coffee shop.
@@ -47,10 +47,10 @@ describe('setup', () => {
     expect(r[0].s).toEqual(DEFAULT_SETTINGS);
   });
 
-  it('makes the first email account the landlord, and only that one', async () => {
-    expect((await as(db, landlord, (tx) => rpc(tx, 'whoami'))).is_admin).toBe(true);
+  it('makes the first email account the platform admin, and only that one', async () => {
+    expect((await as(db, admin, (tx) => rpc(tx, 'whoami'))).is_admin).toBe(true);
     expect((await as(db, ownerAcct, (tx) => rpc(tx, 'whoami'))).is_admin).toBe(false);
-    await fails(as(db, stranger, (tx) => rpc(tx, 'landlord_stores')), /landlord/);
+    await fails(as(db, stranger, (tx) => rpc(tx, 'platform_overview')), /platform admin/);
   });
 
   it('rejects a wrong join code and blocks everything for unknown callers', async () => {
@@ -221,11 +221,12 @@ describe('selling', () => {
     });
   });
 
-  it('gives the landlord per-store totals and rent', async () => {
-    const list = await as(db, landlord, (tx) => rpc(tx, 'landlord_stores'));
-    const s = list.find((x) => x.slug === 'ciudadzs-ihaw');
+  it('gives the platform admin per-store totals', async () => {
+    const { stores } = await as(db, admin, (tx) => rpc(tx, 'platform_overview'));
+    const s = stores.find((x) => x.slug === 'ciudadzs-ihaw');
     expect(s.stats.tickets).toBe(3);
-    expect(s.stats.rent_due).toBe(Math.round(s.stats.net * 10) / 100);
+    expect(s.subscription.status).toBe('trial');
+    expect(s.subscription.plan.name).toBe('Standard');
     expect(s.owners[0].email).toBe('ciudad@example.com');
   });
 });
@@ -282,3 +283,83 @@ describe('employees and time clock', () => {
     });
   });
 });
+
+describe('subscriptions (SaaS)', () => {
+  const today = async () => (await db.query('select public.platform_today()::text as d')).rows[0].d;
+  const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+
+  it('lets a confirmed email account sign up and create its own store on a trial', async () => {
+    const opts = await as(db, stranger, (tx) => rpc(tx, 'signup_options'));
+    expect(opts.trial_days).toBe(14);
+    expect(opts.plans.map((p) => p.name)).toEqual(['Standard']);
+    const me = await as(db, stranger, (tx) => rpc(tx, 'create_my_store', [{ name: 'Kape Kanto', owner_name: 'Stranger', pin: '7777', business_type: 'coffee', seed_sample: true, billing_exempt: true }]));
+    expect(me.store.slug).toBe('kape-kanto');
+    expect(me.level).toBe(3);
+    expect(me.subscription.status).toBe('trial');
+    expect(me.subscription.days_left).toBe(14);
+    await fails(as(db, stranger, (tx) => rpc(tx, 'create_my_store', [{ name: 'Second', owner_name: 'S', pin: '7778' }])), /already belongs/);
+  });
+
+  it('refuses sign-up for unconfirmed emails, devices, and when sign-ups are closed', async () => {
+    const unconfirmed = await createUser(db, 'new@example.com', { confirmed: false });
+    await fails(as(db, unconfirmed, (tx) => rpc(tx, 'create_my_store', [{ name: 'X', owner_name: 'X', pin: '1111' }])), /Confirm your email/);
+    const dev = await createUser(db);
+    await fails(as(db, dev, (tx) => rpc(tx, 'create_my_store', [{ name: 'X', owner_name: 'X', pin: '1111' }])), /Sign in with your email/);
+    await as(db, admin, (tx) => rpc(tx, 'platform_save_settings', [{ signups_open: false }]));
+    const late = await createUser(db, 'late@example.com');
+    await fails(as(db, late, (tx) => rpc(tx, 'create_my_store', [{ name: 'X', owner_name: 'X', pin: '1111' }])), /closed/);
+    await as(db, admin, (tx) => rpc(tx, 'platform_save_settings', [{ signups_open: true }]));
+  });
+
+  it('blocks a store after the grace period and unblocks it when a payment is recorded', async () => {
+    const d = await today();
+    // The trial ended 8 days ago: past the 7-day grace period.
+    await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [ihaw.id, { trial_ends: addDays(d, -8) }]));
+    await as(db, device1, async (tx) => {
+      const me = await rpc(tx, 'whoami');
+      expect(me.subscription.status).toBe('expired');
+      await fails(sp(tx, rpc, 'create_sale', [{ lines: [] }]), /subscription has ended/);
+      await fails(sp(tx, rpc, 'timeclock_status'), /subscription has ended/);
+    });
+    // In the grace period the store still works, with a warning.
+    await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [ihaw.id, { trial_ends: addDays(d, -3) }]));
+    expect((await as(db, device1, (tx) => rpc(tx, 'whoami'))).subscription.status).toBe('past_due');
+    expect((await as(db, device1, (tx) => rpc(tx, 'timeclock_status'))).on_duty).toBeDefined();
+
+    await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [ihaw.id, { trial_ends: addDays(d, -8) }]));
+    const paid = await as(db, admin, (tx) => rpc(tx, 'platform_record_payment', [ihaw.id, { amount: 998, months: 2, method: 'GCash', reference: 'ABC123' }]));
+    expect(paid.subscription.status).toBe('active');
+    expect(paid.paid_until).toBe(addDays(new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 + 2, +d.slice(8, 10))).toISOString().slice(0, 10), -1));
+    expect(paid.last_payment.period_from).toBe(d);
+    // A second payment continues from the end of the first.
+    const again = await as(db, admin, (tx) => rpc(tx, 'platform_record_payment', [ihaw.id, { amount: 499, months: 1 }]));
+    expect(again.last_payment.period_from).toBe(addDays(paid.paid_until, 1));
+    // Deleting it moves paid-until back.
+    const undone = await as(db, admin, (tx) => rpc(tx, 'platform_delete_payment', [again.last_payment.id]));
+    expect(undone.paid_until).toBe(paid.paid_until);
+    expect((await as(db, device1, (tx) => rpc(tx, 'timeclock_status'))).on_duty).toBeDefined();
+  });
+
+  it('shows owners their own subscription and payments, and nothing about other stores', async () => {
+    const mine = await as(db, ownerAcct, (tx) => rpc(tx, 'my_subscription'));
+    expect(mine.status).toBe('trial');
+    expect(mine.payments).toEqual([]);
+    await as(db, ownerAcct, async (tx) => {
+      expect(await rows(tx, 'select * from public.payments')).toHaveLength(0);
+      await fails(sp(tx, rows, 'select * from public.plans'), /permission denied/);
+      await fails(sp(tx, rows, 'select * from public.platform_settings'), /permission denied/);
+      await fails(sp(tx, rpc, 'platform_record_payment', [kape.id, { amount: 1, months: 12 }]), /platform admin/);
+      await fails(sp(tx, rows, "update public.stores set paid_until = '2099-01-01'"), /permission denied/);
+    });
+    // A manager (PIN) cannot see billing.
+    await fails(as(db, device2, (tx) => rpc(tx, 'my_subscription')), /Only the owner/);
+  });
+
+  it('lets the platform admin manage plans and never bill exempt stores', async () => {
+    const id = await as(db, admin, (tx) => rpc(tx, 'platform_save_plan', [{ name: 'Pro', price: 999, sort: 2 }]));
+    const s = await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [kape.id, { plan_id: id, billing_exempt: true, trial_ends: '2000-01-01' }]));
+    expect(s.subscription).toMatchObject({ status: 'free', plan: { name: 'Pro', price: 999 } });
+    expect((await as(db, ownerAcct, (tx) => rpc(tx, 'whoami'))).subscription.status).toBe('free');
+  });
+});
+

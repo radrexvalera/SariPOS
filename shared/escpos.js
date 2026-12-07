@@ -159,7 +159,7 @@ export function shiftDoc(shift, settings) {
 export function testDoc(settings, paper) {
   const cols = columns(paper);
   return [
-    { t: 'text', s: settings.store_name || 'SariPOS', align: 'center', bold: true, size: 'tall' },
+    { t: 'text', s: settings.store_name || 'SarapPOS', align: 'center', bold: true, size: 'tall' },
     { t: 'text', s: 'Printer test', align: 'center' },
     { t: 'rule' },
     { t: 'text', s: `Paper: ${paper}mm (${cols} characters per line)` },

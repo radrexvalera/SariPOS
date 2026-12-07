@@ -2,10 +2,11 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ShoppingCart, Receipt, Wallet, BarChart3, Package, Tags, SlidersHorizontal, Percent, Boxes, Users, UserCog,
-  CalendarClock, Banknote, Settings, ScanFace, LogOut, Menu, X, Clock, History, Printer, Building2, Mail,
+  CalendarClock, Banknote, Settings, ScanFace, LogOut, Menu, X, Clock, History, Printer, Building2, Mail, CreditCard, AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from './context';
 import { Loading } from './components/ui';
+import { subscriptionMessage } from './pages/Subscription';
 
 const NAV = [
   { section: 'Sell', items: [
@@ -32,11 +33,15 @@ const NAV = [
   { section: 'Store', items: [
     { to: '/printer', label: 'Printer setup', icon: Printer, role: 'cashier' },
     { to: '/admin/settings', label: 'Settings', icon: Settings, role: 'owner' },
+    { to: '/subscription', label: 'Subscription', icon: CreditCard, role: 'owner' },
   ] },
 ];
 
 export default function Layout() {
-  const { user, settings, signOut, can, isAdmin, via, store } = useAuth();
+  const { user, settings, signOut, can, isAdmin, via, store, subscription } = useAuth();
+  // Remind managers and owners as the end of the trial or paid period gets close.
+  const due = subscription && can('manager') && (subscription.status === 'past_due'
+    || (['trial', 'active'].includes(subscription.status) && subscription.days_left <= (subscription.status === 'trial' ? 5 : 3)));
   const location = useLocation();
   const isRegister = location.pathname === '/';
   const [open, setOpen] = useState(false);
@@ -48,7 +53,7 @@ export default function Layout() {
         <img src="/favicon.svg" alt="" className="h-8 w-8" />
         <div className="min-w-0">
           <p className="truncate font-semibold text-white">{settings?.store_name || store?.name}</p>
-          <p className="text-xs text-slate-400">SariPOS</p>
+          <p className="text-xs text-slate-400">SarapPOS</p>
         </div>
         <button className="ml-auto rounded p-1 text-slate-400 hover:text-white lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
       </div>
@@ -75,8 +80,8 @@ export default function Layout() {
           </Link>
         )}
         {isAdmin && via === 'account' && (
-          <Link to="/landlord" className="mt-4 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-800 hover:text-white">
-            <Building2 size={18} /> Landlord console
+          <Link to="/platform" className="mt-4 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-800 hover:text-white">
+            <Building2 size={18} /> Platform console
           </Link>
         )}
         <div className="mt-4">
@@ -113,6 +118,14 @@ export default function Layout() {
             <button onClick={() => setOpen(true)} className="rounded-lg p-1.5 hover:bg-slate-100" aria-label="Open menu"><Menu size={20} /></button>
             <span className="font-semibold">{settings?.store_name}</span>
           </header>
+        )}
+        {due && (
+          <div className={`flex items-center gap-2 px-4 py-2 text-sm ${subscription.status === 'past_due' ? 'bg-amber-100 text-amber-900' : 'bg-sky-50 text-sky-900'}`}>
+            <AlertTriangle size={16} className="shrink-0" />
+            <span className="min-w-0 flex-1">{subscriptionMessage(subscription)}</span>
+            {can('owner') ? <Link to="/subscription" className="shrink-0 font-semibold underline">How to pay</Link>
+              : <span className="hidden shrink-0 text-xs sm:inline">Tell the owner.</span>}
+          </div>
         )}
         <main className={`min-h-0 flex-1 ${isRegister ? '' : 'overflow-y-auto p-4 sm:p-6'}`}>
           <Suspense fallback={<Loading />}>

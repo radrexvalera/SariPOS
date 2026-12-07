@@ -1,9 +1,9 @@
 {
-  "name": "saripos",
+  "name": "sarappos",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "SariPOS - Point of Sale, Time Clock (face recognition) and Payroll on Supabase, for food stalls, coffee shops and other small businesses",
+  "description": "SarapPOS - Point of Sale, Time Clock (face recognition) and Payroll on Supabase, for food stalls, coffee shops and other small businesses",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

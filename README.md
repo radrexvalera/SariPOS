@@ -1,14 +1,25 @@
-# SariPOS
+# SarapPOS
 
 Point of sale, face-recognition time clock and payroll for any business that sells from a product list or menu: food stalls, cafés, restaurants, retail and sari-sari stores, salons.
 
-It is a cloud app: a React web app hosted on **Netlify**, with data, logins and photos in **Supabase**. It runs on any phone, tablet or computer with a browser, and one deployment serves many stores (for example, every stall in a food park).
+It is a subscription (SaaS) cloud app: a React web app hosted on **Netlify**, with data, logins and photos in **Supabase**. It runs on any phone, tablet or computer with a browser. One deployment serves every store that subscribes.
 
 ## Features
 
-**Many stores, one landlord**
-- The landlord console (`/landlord`) adds stores, suspends them, resets a forgotten owner PIN, and shows each store's net sales, tickets, refunds and percentage rent for any date range.
-- Each store's menu, staff, sales, time clock and payroll are kept apart by row-level security in the database. A tenant can never read or change another store's data.
+**Subscriptions**
+- Business owners sign up themselves at the site: email, then store name, type, their PIN and a plan. Every new store starts with a free trial (14 days by default).
+- Plans have a monthly price. Payments are recorded by hand for now (GCash, bank transfer, cash): the platform admin records each one, which extends the store's paid-until date.
+- After the trial or paid period ends there is a grace period (7 days by default) with a "payment due" banner. Then the store is blocked: the database refuses its sales, time clock and back office until it pays. Its data is kept, and the owner can still sign in to see how to pay.
+- The owner's **Subscription** page shows the plan, status, payment instructions and payment history.
+
+**Platform console** (`/platform`, for the platform admin)
+- Stores: every store's plan, subscription status, net sales and last sale for any date range. Add a store for someone, change its plan, trial end or paid-until date, mark it "never bill", suspend it, reset the owner PIN, show its link and QR code.
+- Payments: record and delete payments; total collected for any date range.
+- Plans: name, monthly price, description; which plan new sign-ups get by default.
+- Settings: trial length, grace period, whether sign-ups are open, currency, time zone, and the payment instructions owners see.
+
+**Many stores, kept apart**
+- Each store's menu, staff, sales, time clock and payroll are kept apart by row-level security in the database. A store can never read or change another store's data.
 - Each store has a private **link and QR code** (`/join/XXXXX-XXXXX`). Scanning it links a phone or tablet to that store. Staff then log in on it with their PIN. Owners can make a new link at any time; this stops the old one.
 
 **POS (register)**
@@ -43,8 +54,8 @@ It is a cloud app: a React web app hosted on **Netlify**, with data, logins and 
 
 | Who | How | Can do |
 |-----|-----|--------|
-| Landlord | Email and password. The **first account ever created** becomes the landlord. | Landlord console: all stores, rent, owner PINs, store links |
-| Store owner | Email and password, with the email the landlord entered for the store | Everything in their store, including payroll, settings and devices |
+| Platform admin | Email and password. The **first account ever created** becomes the platform admin. | Platform console: all stores, subscriptions, payments, plans, owner PINs, store links |
+| Store owner | Email and password. Signing up creates their store; or the admin adds a store with their email, and it is theirs when they sign up with that email. | Everything in their store, including payroll, settings, devices and the subscription |
 | Staff on a linked device | 4–8 digit PIN on a phone or tablet linked by the store's QR code | Cashier: register, receipts, shift, customers, own time card. Manager: also back office, inventory, employees, attendance, refunds. |
 | Anyone at the time clock | Face or PIN on a linked device | Clock in and out |
 
@@ -67,8 +78,8 @@ Wrong PINs are limited to 8 tries, then PIN entry on that device is locked for 5
 3. In **Authentication → Sign In / Providers**:
    - Turn on **Allow anonymous sign-ins**. Linked phones and tablets use them; a device does nothing until it is linked with a store's QR code.
    - Keep **Email** on, with **Confirm email** on.
-4. In **Authentication → URL Configuration**, set **Site URL** to your Netlify address (e.g. `https://saripos.netlify.app`) and add `https://saripos.netlify.app/**` to **Redirect URLs**. Confirmation and password-reset emails link back there.
-5. Optional but recommended for real use: set up custom SMTP (**Authentication → Emails**). Supabase's built-in email is limited to a few messages per hour.
+4. In **Authentication → URL Configuration**, set **Site URL** to your Netlify address (e.g. `https://sarappos.netlify.app`) and add `https://sarappos.netlify.app/**` to **Redirect URLs**. Confirmation and password-reset emails link back there.
+5. Set up custom SMTP (**Authentication → Emails**) before opening sign-ups. Every new owner must confirm their email, and Supabase's built-in email sends only a few messages per hour.
 
 ### 2. Netlify
 
@@ -82,14 +93,15 @@ Wrong PINs are limited to 8 tries, then PIN entry on that device is locked for 5
 
 ### 3. First use
 
-1. Open the site and choose **Owner or landlord? Sign in with email**, then **Create your account**. The first account becomes the landlord.
-2. In the landlord console, **Add store**: name, type, owner's name, **owner's email**, the owner's first PIN, and the rent percentage.
-3. The store's QR code appears. Scan it with the tenant's phone (or send them the link). The phone is now linked to that store; log in with the PIN.
-4. Tell the owner to open the site, choose **Sign in with email → Create your account** with the email you entered. After they confirm it, they have full access to their store. In **Settings → Devices** they see the QR code for more devices and can unlink lost phones.
+1. Open the site, choose **Owner sign-in**, then **Create your account**. The first account becomes the platform admin and opens the platform console.
+2. In **Plans**, set your real plans and prices (the database starts with a placeholder "Standard ₱499"). In **Settings**, write the payment instructions owners will see (for example your GCash number) and check the trial and grace lengths.
+3. Owners now sign up on their own with **Start a free trial**. To set up a store for someone instead, use **Add store** with the owner's email; it becomes theirs when they sign up with that email.
+4. To link a phone or tablet, scan the store's QR code (owner: **Settings → Devices**; admin: the store in the platform console) or open its link. Staff then log in with their PIN.
+5. When an owner pays, open the store in the platform console and **Record payment**. Their paid-until date moves forward by the months paid.
 
 ## Receipt printers
 
-SariPOS sends raw ESC/POS to the printer, so generic 58mm/80mm thermal printers work without drivers. Set it up in **Printer setup**; each device remembers its own choice:
+SarapPOS sends raw ESC/POS to the printer, so generic 58mm/80mm thermal printers work without drivers. Set it up in **Printer setup**; each device remembers its own choice:
 
 - **Bluetooth printer (direct):** Chrome or Edge on Android, Windows or Mac connects to a Bluetooth LE printer.
 - **RawBT app (Android):** for classic-Bluetooth printers paired with an Android phone or tablet. Most cheap 58mm printers work this way.
@@ -129,8 +141,8 @@ src/
   lib/supabase.js  the two Supabase clients (linked device / email account)
   api.js           maps the pages' requests to Supabase queries and RPCs; payroll is computed here
   context.jsx      who is signed in: device, PIN, or email account
-  pages/           Welcome (link a device), Account (email sign-in), Login (PIN), TimeClock
-  pages/landlord/  landlord console
+  pages/           Welcome (link a device), Account (email sign-in), CreateStore (sign-up), Subscription, Login (PIN), TimeClock
+  pages/platform/  platform console
   pages/pos/       register, receipts, shift, my time card
   pages/admin/     dashboard, items, inventory, employees, attendance, payroll, settings and devices
 tests/db/          database tests (Vitest + PGlite)
