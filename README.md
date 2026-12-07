@@ -8,7 +8,7 @@ It is a subscription (SaaS) cloud app: a React web app hosted on **Netlify**, wi
 
 **Subscriptions**
 - Business owners sign up themselves at the site: email, then store name, type, their PIN and a plan. Every new store starts with a free trial (14 days by default).
-- Plans have a monthly price. Two to start: **POS** (₱599: register, back office, inventory, customers, staff PINs) and **POS + HRIS** (₱799: also the face time clock, attendance and payroll). A plan without HRIS hides those screens, and the database refuses punches, face enrollment, attendance and payroll for that store. Stores marked "never bill" get everything.
+- Plans have a monthly price. Two to start: **POS** (₱599: register, back office, inventory, customers, staff PINs) and **POS + HRIS** (₱799: also the face time clock, attendance and payroll). A plan without HRIS hides those screens, and the database refuses punches, face enrollment, attendance and payroll for that store. The plan decides the features even for stores marked "never bill"; that switch only stops billing.
 - Payments are recorded by hand for now (GCash, bank transfer, cash): the platform admin records each one, which extends the store's paid-until date.
 - After the trial or paid period ends there is a grace period (7 days by default) with a "payment due" banner. Then the store is blocked: the database refuses its sales, time clock and back office until it pays. Its data is kept, and the owner can still sign in to see how to pay.
 - The owner's **Subscription** page shows the plan, status, payment instructions and payment history.

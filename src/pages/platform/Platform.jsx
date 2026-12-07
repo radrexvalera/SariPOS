@@ -9,6 +9,7 @@ import { account } from '../../lib/supabase';
 import { useAuth, useToast } from '../../context';
 import { money, num, dayKey, rangeToIso, date, dateTime, setCurrency } from '../../lib/format';
 import { Modal, Field, Toggle, Spinner, Loading, Stat, DateRange, Empty } from '../../components/ui';
+import PasswordDialog from '../../components/PasswordDialog';
 import { joinLink } from '../Welcome';
 import { BUSINESS_TYPES } from '../CreateStore';
 import { STATUS } from '../Subscription';
@@ -233,6 +234,14 @@ function EditStore({ data, store, fresh, onClose, onSaved }) {
     const r = await run('pin', () => api.post(`/platform/stores/${store.id}/owner-pin`, { pin }));
     if (r) { toast(`New PIN set for ${r.owner}`); setPin(''); }
   }
+  async function sendReset(email) {
+    if (!window.confirm(`Email a password reset link to ${email}? They open it and choose a new password.`)) return;
+    await run('reset', async () => {
+      const { error } = await account.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/account` });
+      if (error) throw error;
+      return true;
+    }, `Reset link sent to ${email}`);
+  }
   async function rotate() {
     if (!window.confirm('Make a new link? The old QR code and link stop working for new devices. Devices already linked keep working.')) return;
     const r = await run('code', () => api.post(`/platform/stores/${store.id}/join-code`), 'New link made');
@@ -319,6 +328,11 @@ function EditStore({ data, store, fresh, onClose, onSaved }) {
               <b>{o.name}</b>
               {o.email ? <span className="flex items-center gap-1 text-slate-500"><Mail size={13} /> {o.email}</span> : <span className="text-amber-700">no email</span>}
               {o.has_login ? <span className="badge bg-brand-100 text-brand-800">Signed up</span> : <span className="badge bg-amber-100 text-amber-800">Not signed up yet</span>}
+              {o.email && o.has_login && (
+                <button className="btn-secondary btn-sm" onClick={() => sendReset(o.email)} disabled={!!busy}>
+                  {busy === 'reset' ? <Spinner /> : <><Mail size={13} /> Email a password reset link</>}
+                </button>
+              )}
             </p>
           ))}
           <p className="mt-2 text-xs text-slate-500">Owner forgot their register PIN?</p>
@@ -453,26 +467,5 @@ function PlatformSettings({ data, onSaved }) {
         <div className="flex justify-end"><button className="btn-primary" onClick={save} disabled={busy}>{busy ? <Spinner /> : 'Save settings'}</button></div>
       </section>
     </>
-  );
-}
-
-function PasswordDialog({ onClose }) {
-  const toast = useToast();
-  const [f, setF] = useState({ password: '', password2: '' });
-  async function save() {
-    if (f.password.length < 8) return toast('Use at least 8 characters', 'error');
-    if (f.password !== f.password2) return toast('The new passwords do not match', 'error');
-    const { error } = await account.auth.updateUser({ password: f.password });
-    if (error) return toast(error.message, 'error');
-    toast('Password changed');
-    onClose();
-  }
-  return (
-    <Modal title="Change password" size="sm" onClose={onClose} footer={<button className="btn-primary" onClick={save}>Save</button>}>
-      <div className="space-y-4">
-        <Field label="New password" hint="At least 8 characters."><input className="input" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
-        <Field label="Repeat new password"><input className="input" type="password" autoComplete="new-password" value={f.password2} onChange={(e) => setF({ ...f, password2: e.target.value })} /></Field>
-      </div>
-    </Modal>
   );
 }

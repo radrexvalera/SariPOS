@@ -104,7 +104,7 @@ export function AuthProvider({ children }) {
     async signOut() {
       if (state.viaAccount) {
         await account.auth.signOut();
-      } else if (me?.via === 'pin') {
+      } else {   // a PIN login on a linked device (whoami reports it as via 'device')
         try { await session$.pinLogout(); } catch { /* ignore */ }
       }
       localStorage.removeItem('saripos_cart');

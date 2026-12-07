@@ -2,11 +2,12 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ShoppingCart, Receipt, Wallet, BarChart3, Package, Tags, SlidersHorizontal, Percent, Boxes, Users, UserCog,
-  CalendarClock, Banknote, Settings, ScanFace, LogOut, Menu, X, Clock, History, Printer, Building2, Mail, CreditCard, AlertTriangle,
+  CalendarClock, Banknote, Settings, ScanFace, LogOut, Menu, X, Clock, History, Printer, Building2, Mail, CreditCard, AlertTriangle, KeyRound,
 } from 'lucide-react';
 import { useAuth } from './context';
 import { Loading } from './components/ui';
 import { subscriptionMessage } from './pages/Subscription';
+import PasswordDialog from './components/PasswordDialog';
 
 const NAV = [
   { section: 'Sell', items: [
@@ -45,6 +46,7 @@ export default function Layout() {
   const location = useLocation();
   const isRegister = location.pathname === '/';
   const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState(false);
   useEffect(() => setOpen(false), [location.pathname]);
 
   const sidebar = (
@@ -98,6 +100,7 @@ export default function Layout() {
           <p className="truncate text-sm font-medium text-white">{user.name}</p>
           <p className="text-xs capitalize text-slate-400">{user.role}{via === 'account' ? ' · email' : ''}</p>
         </div>
+        {via === 'account' && <button onClick={() => setPassword(true)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white" title="Change password" aria-label="Change password"><KeyRound size={18} /></button>}
         <button onClick={signOut} className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white" title={via === 'account' ? 'Sign out' : 'Log out (back to PIN screen)'} aria-label="Log out"><LogOut size={18} /></button>
       </div>
     </aside>
@@ -133,6 +136,7 @@ export default function Layout() {
           </Suspense>
         </main>
       </div>
+      {password && <PasswordDialog onClose={() => setPassword(false)} />}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 //  - device:  an anonymous sign-in, linked to one store by scanning its join
 //             QR code. Staff then log in on it with their PIN. Used by phones,
 //             tablets and the time-clock kiosk.
-//  - account: an email + password sign-in, for store owners and the landlord.
+//  - account: an email + password sign-in, for store owners and the platform admin.
 //             An owner gets full access only through this login.
 //
 // The app talks through `account` when someone is signed in with email on this

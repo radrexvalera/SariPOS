@@ -384,12 +384,11 @@ describe('subscriptions (SaaS)', () => {
     const punch = await as(db, device1, (tx) => rpc(tx, 'timeclock_punch', [{ method: 'pin', pin: '1234' }]));
     expect(punch.action).toBe('in');
 
-    // A store that is never billed gets HRIS on any plan.
+    // HRIS follows the plan, even for a store that is never billed.
     const k = await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [kape.id, { plan_id: pos.id }]));
-    expect(k.subscription).toMatchObject({ status: 'free', hris: true });
+    expect(k.subscription).toMatchObject({ status: 'free', hris: false });
 
     // Without HRIS, the owner cannot read or write payroll or attendance.
-    await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [kape.id, { billing_exempt: false, trial_ends: '2099-01-01' }]));
     await as(db, ownerAcct, async (tx) => {
       expect(await rows(tx, 'select * from public.payroll_runs')).toHaveLength(0);
       expect(await rows(tx, 'select * from public.attendance')).toHaveLength(0);
