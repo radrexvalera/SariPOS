@@ -1,0 +1,125 @@
+import { Suspense, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import {
+  ShoppingCart, Receipt, Wallet, BarChart3, Package, Tags, SlidersHorizontal, Percent, Boxes, Users, UserCog,
+  CalendarClock, Banknote, Settings, ScanFace, LogOut, Menu, X, Clock, History, Printer, Building2, Mail,
+} from 'lucide-react';
+import { useAuth } from './context';
+import { Loading } from './components/ui';
+
+const NAV = [
+  { section: 'Sell', items: [
+    { to: '/', label: 'Register', icon: ShoppingCart, role: 'cashier', end: true },
+    { to: '/receipts', label: 'Receipts', icon: Receipt, role: 'cashier' },
+    { to: '/shift', label: 'Shift & cash drawer', icon: Wallet, role: 'cashier' },
+    { to: '/customers', label: 'Customers', icon: Users, role: 'cashier' },
+  ] },
+  { section: 'Back office', items: [
+    { to: '/admin', label: 'Sales dashboard', icon: BarChart3, role: 'manager', end: true },
+    { to: '/admin/shifts', label: 'Shift history', icon: History, role: 'manager' },
+    { to: '/admin/items', label: 'Items', icon: Package, role: 'manager' },
+    { to: '/admin/categories', label: 'Categories', icon: Tags, role: 'manager' },
+    { to: '/admin/modifiers', label: 'Modifiers', icon: SlidersHorizontal, role: 'manager' },
+    { to: '/admin/discounts', label: 'Deals & discounts', icon: Percent, role: 'manager' },
+    { to: '/admin/inventory', label: 'Inventory', icon: Boxes, role: 'manager' },
+  ] },
+  { section: 'People', items: [
+    { to: '/admin/employees', label: 'Employees', icon: UserCog, role: 'manager' },
+    { to: '/admin/attendance', label: 'Attendance', icon: CalendarClock, role: 'manager' },
+    { to: '/admin/payroll', label: 'Payroll', icon: Banknote, role: 'owner' },
+    { to: '/my-time', label: 'My time card', icon: Clock, role: 'cashier' },
+  ] },
+  { section: 'Store', items: [
+    { to: '/printer', label: 'Printer setup', icon: Printer, role: 'cashier' },
+    { to: '/admin/settings', label: 'Settings', icon: Settings, role: 'owner' },
+  ] },
+];
+
+export default function Layout() {
+  const { user, settings, signOut, can, isAdmin, via, store } = useAuth();
+  const location = useLocation();
+  const isRegister = location.pathname === '/';
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [location.pathname]);
+
+  const sidebar = (
+    <aside className="flex h-full w-64 flex-col bg-slate-900 text-slate-300">
+      <div className="flex items-center gap-3 px-5 py-4">
+        <img src="/favicon.svg" alt="" className="h-8 w-8" />
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-white">{settings?.store_name || store?.name}</p>
+          <p className="text-xs text-slate-400">SariPOS</p>
+        </div>
+        <button className="ml-auto rounded p-1 text-slate-400 hover:text-white lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
+      </div>
+      <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4">
+        {NAV.map((g) => {
+          const items = g.items.filter((i) => can(i.role));
+          if (!items.length) return null;
+          return (
+            <div key={g.section} className="mt-4">
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{g.section}</p>
+              {items.map((i) => (
+                <NavLink key={i.to} to={i.to} end={i.end}
+                  className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-brand-600 text-white' : 'hover:bg-slate-800 hover:text-white'}`}>
+                  <i.icon size={18} /> {i.label}
+                </NavLink>
+              ))}
+            </div>
+          );
+        })}
+        {user.role === 'owner' && via !== 'account' && (
+          <Link to="/account" className="mt-4 flex gap-3 rounded-lg border border-slate-700 px-3 py-2.5 text-xs text-slate-400 hover:text-white">
+            <Mail size={16} className="mt-0.5 shrink-0" />
+            <span>Logged in with a PIN. <b className="text-slate-200">Sign in with email</b> for payroll, settings and devices.</span>
+          </Link>
+        )}
+        {isAdmin && via === 'account' && (
+          <Link to="/landlord" className="mt-4 flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-slate-800 hover:text-white">
+            <Building2 size={18} /> Landlord console
+          </Link>
+        )}
+        <div className="mt-4">
+          <a href="/timeclock" className="flex items-center gap-3 rounded-lg bg-slate-800 px-3 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">
+            <ScanFace size={18} /> Open Time Clock
+          </a>
+        </div>
+      </nav>
+      <div className="flex items-center gap-3 border-t border-slate-800 px-4 py-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white">
+          {user.name.slice(0, 1).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-white">{user.name}</p>
+          <p className="text-xs capitalize text-slate-400">{user.role}{via === 'account' ? ' · email' : ''}</p>
+        </div>
+        <button onClick={signOut} className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white" title={via === 'account' ? 'Sign out' : 'Log out (back to PIN screen)'} aria-label="Log out"><LogOut size={18} /></button>
+      </div>
+    </aside>
+  );
+
+  return (
+    <div className="flex h-full">
+      {/* Permanent sidebar on large screens, except on the register which needs the full width. */}
+      {!isRegister && <div className="hidden lg:block">{sidebar}</div>}
+      {open && (
+        <div className="fixed inset-0 z-40 flex" onClick={(e) => e.target === e.currentTarget && setOpen(false)} style={{ background: 'rgb(15 23 42 / 0.5)' }}>
+          {sidebar}
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {!isRegister && (
+          <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-2.5 lg:hidden">
+            <button onClick={() => setOpen(true)} className="rounded-lg p-1.5 hover:bg-slate-100" aria-label="Open menu"><Menu size={20} /></button>
+            <span className="font-semibold">{settings?.store_name}</span>
+          </header>
+        )}
+        <main className={`min-h-0 flex-1 ${isRegister ? '' : 'overflow-y-auto p-4 sm:p-6'}`}>
+          <Suspense fallback={<Loading />}>
+            <Outlet context={{ openMenu: () => setOpen(true) }} />
+          </Suspense>
+        </main>
+      </div>
+    </div>
+  );
+}

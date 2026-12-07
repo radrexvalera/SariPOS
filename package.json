@@ -1,0 +1,32 @@
+{
+  "name": "saripos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SariPOS - Point of Sale, Time Clock (face recognition) and Payroll on Supabase, for food stalls, coffee shops and other small businesses",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "postinstall": "node scripts/copy-models.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@vladmandic/face-api": "^1.7.15",
+    "lucide-react": "^1.88.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

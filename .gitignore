@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+public/models
+.env
+.env.local
+.env.*.local
+supabase/.temp
+supabase/.branches
+.impeccable/hook.cache.json
