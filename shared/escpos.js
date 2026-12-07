@@ -124,7 +124,7 @@ export function receiptDoc(sale, settings) {
 export function shiftDoc(shift, settings) {
   const cur = settings.currency;
   const doc = header(settings);
-  doc.push({ t: 'text', s: `SHIFT REPORT #${shift.id}`, align: 'center', bold: true });
+  doc.push({ t: 'text', s: 'SHIFT REPORT', align: 'center', bold: true });
   doc.push({ t: 'rule' });
   doc.push({ t: 'lr', l: 'Opened', r: when(shift.opened_at) });
   doc.push({ t: 'lr', l: 'By', r: shift.opened_by_name || '' });

@@ -6,9 +6,11 @@
 import { db } from './lib/supabase';
 import { analyseRecord, computePay, parseLocalDate, PERIOD_SHARE } from '../shared/payroll.js';
 import { withDefaults } from '../shared/settings.js';
+import { isNetworkError } from './offline/net';
+import * as floor from './offline/floor';
 
 let session = { store: null };
-/** Set by the auth context: the current store and its settings. */
+/** Set by the auth context: the current store, its settings and the register user. */
 export const setSession = (s) => { session = s || { store: null }; };
 
 let onUnauthorized = () => {};
@@ -206,19 +208,36 @@ async function recompute(run, items) {
   return getRun(run.id);
 }
 
+/** A local sale as a row of the receipts list (the fields list_sales gives). */
+const listRow = (s) => ({
+  id: s.id, receipt_no: s.receipt_no, kind: s.kind, created_at: s.created_at, employee_name: s.employee_name,
+  customer_name: s.customer_name, payment_type: s.payment_type, order_type: s.order_type, total: s.total,
+  refund_count: (s.refunds || []).length, pending: Boolean(s.pending),
+});
+
 /* ---------- Routes ---------- */
 // [method, pattern, handler(params, body, query)]
 const ROUTES = [
   /* catalog */
   ['GET', '/catalog', async () => {
-    const [categories, items, modifier_groups, discounts, deals] = await Promise.all([
-      table('categories').select('*').order('sort').order('name').then(check),
-      loadItems({ active: true }),
-      loadGroups(),
-      table('discounts').select('*').eq('active', true).order('name').then(check),
-      loadDeals(true),
-    ]);
-    return { categories, items, modifier_groups, discounts, deals };
+    // The menu is kept on the phone, so the register opens without signal.
+    const storeId = session.store?.id;
+    try {
+      const [categories, items, modifier_groups, discounts, deals] = await Promise.all([
+        table('categories').select('*').order('sort').order('name').then(check),
+        loadItems({ active: true }),
+        loadGroups(),
+        table('discounts').select('*').eq('active', true).order('name').then(check),
+        loadDeals(true),
+      ]);
+      const catalog = { categories, items, modifier_groups, discounts, deals };
+      if (storeId) floor.saveCatalog(storeId, catalog);
+      return catalog;
+    } catch (e) {
+      const saved = isNetworkError(e) && storeId ? await floor.loadCatalog(storeId) : null;
+      if (saved) return { ...saved, offline: true };
+      throw e;
+    }
   }],
   ['GET', '/items', () => loadItems()],
   ['POST', '/items', async (_, b) => (await loadItems({ id: await rpc('save_item', { p: b }) }))[0]],
@@ -270,10 +289,41 @@ const ROUTES = [
   ['DELETE', '/customers/:id', async ({ id }) => { check(await table('customers').delete().eq('id', id)); return OK; }],
 
   /* selling */
-  ['GET', '/sales', (_, __, q) => rpc('list_sales', { p_from: q.get('from'), p_to: q.get('to'), p_q: q.get('q') || null })],
-  ['GET', '/sales/:id', ({ id }) => rpc('get_sale', { p_id: id })],
-  ['POST', '/sales', (_, b) => rpc('create_sale', { p: { id: crypto.randomUUID(), ...b } })],
-  ['POST', '/sales/:id/refund', ({ id }, b) => rpc('refund_sale', { p_sale: id, p_lines: b.lines, p_restock: b.restock ?? true, p_reason: b.reason || null })],
+  ['GET', '/sales', async (_, __, q) => {
+    // The store's receipts from the server, plus this phone's not uploaded yet
+    // (or only this phone's recent ones, without signal).
+    const from = q.get('from'); const to = q.get('to'); const text = (q.get('q') || '').toLowerCase();
+    const local = (await floor.localSales(from, to).catch(() => []))
+      .filter((s) => !text || s.receipt_no.toLowerCase().includes(text) || (s.customer_name || '').toLowerCase().includes(text))
+      .map(listRow);
+    try {
+      const rows = await rpc('list_sales', { p_from: from, p_to: to, p_q: q.get('q') || null });
+      const have = new Set(rows.map((r) => r.id));
+      return [...local.filter((r) => r.pending && !have.has(r.id)), ...rows].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    } catch (e) {
+      if (!isNetworkError(e)) throw e;
+      return Object.assign(local, { offline: true });
+    }
+  }],
+  ['GET', '/sales/:id', async ({ id }) => {
+    const local = await floor.localSale(id).catch(() => null);
+    if (local?.pending) return local;
+    try { return await rpc('get_sale', { p_id: id }); } catch (e) {
+      if (local && isNetworkError(e)) return local;
+      throw e;
+    }
+  }],
+  // A sale is recorded on the phone first and uploaded by the outbox (works without signal).
+  ['POST', '/sales', (_, b) => floor.sell({
+    cart: b.cart, totals: b.totals, settings: session.settings, user: session.user,
+    payment_type: b.payment_type, amount_paid: b.amount_paid, note: b.note || null,
+  })],
+  ['POST', '/sales/:id/refund', async ({ id }, b) => {
+    if ((await floor.localSale(id).catch(() => null))?.pending) fail('This sale is not uploaded yet. Refund it once the phone has signal and the sale is uploaded.');
+    const refund = await rpc('refund_sale', { p_sale: id, p_lines: b.lines, p_restock: b.restock ?? true, p_reason: b.reason || null });
+    floor.recordRefund(refund).catch(() => {});
+    return refund;
+  }],
 
   ['GET', '/tickets', async () => check(await table('open_tickets').select('*').order('updated_at', { ascending: false }))],
   ['POST', '/tickets', async (_, b) => {
@@ -283,10 +333,11 @@ const ROUTES = [
   ['DELETE', '/tickets/:id', async ({ id }) => { check(await table('open_tickets').delete().eq('id', id)); return OK; }],
 
   ['GET', '/shifts', () => rpc('shift_list')],
-  ['GET', '/shifts/current', () => rpc('shift_current')],
-  ['POST', '/shifts/open', (_, b) => rpc('shift_open', { p_opening_cash: num(b.opening_cash) })],
-  ['POST', '/shifts/cash', (_, b) => rpc('shift_cash', { p_type: b.type, p_amount: num(b.amount), p_note: b.note || null })],
-  ['POST', '/shifts/close', (_, b) => rpc('shift_close', { p_actual_cash: num(b.actual_cash), p_notes: b.notes || null })],
+  // This phone's shift: kept on the phone, uploaded by the outbox.
+  ['GET', '/shifts/current', () => floor.currentShift()],
+  ['POST', '/shifts/open', (_, b) => floor.openShift(num(b.opening_cash), session.user)],
+  ['POST', '/shifts/cash', (_, b) => floor.cashMovement(b.type, num(b.amount), b.note || null, session.user)],
+  ['POST', '/shifts/close', (_, b) => floor.closeShift(num(b.actual_cash), b.notes || null, session.user)],
 
   ['GET', '/reports/summary', (_, __, q) => rpc('report_summary', { p_from: q.get('from'), p_to: q.get('to'), p_tz: num(q.get('tz')) })],
 

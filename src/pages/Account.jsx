@@ -48,7 +48,7 @@ export default function Account() {
       } else {
         const { error: err } = await account.auth.resetPasswordForEmail(email, { redirectTo: redirect('/account') });
         if (err) throw err;
-        setSent(`If ${email} has an account, a link to set a new password is on its way.`);
+        setSent(`If ${email} has an account, a link to set a new password is on its way. Nothing after a few minutes? Check spam. If you have never signed in with this email, create your account first with “Start your free trial”.`);
       }
     } catch (err) {
       setError(/Invalid login/i.test(err.message) ? 'Wrong email or password' : /not confirmed/i.test(err.message) ? 'Confirm your email first: open the link we sent you.' : err.message);

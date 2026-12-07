@@ -1,0 +1,13 @@
+{
+  "name": "SarapPOS",
+  "short_name": "SarapPOS",
+  "description": "Point of sale, time clock and payroll for small stores. Works without signal.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

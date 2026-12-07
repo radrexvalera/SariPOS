@@ -8,6 +8,7 @@ import { useAuth } from './context';
 import { Loading } from './components/ui';
 import { subscriptionMessage } from './pages/Subscription';
 import PasswordDialog from './components/PasswordDialog';
+import SyncPill from './components/SyncPill';
 
 const NAV = [
   { section: 'Sell', items: [
@@ -92,6 +93,7 @@ export default function Layout() {
           </a>
         </div>}
       </nav>
+      <div className="px-4 pb-2"><SyncPill dark /></div>
       <div className="flex items-center gap-3 border-t border-slate-800 px-4 py-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white">
           {user.name.slice(0, 1).toUpperCase()}
@@ -119,7 +121,8 @@ export default function Layout() {
         {!isRegister && (
           <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-2.5 lg:hidden">
             <button onClick={() => setOpen(true)} className="rounded-lg p-1.5 hover:bg-slate-100" aria-label="Open menu"><Menu size={20} /></button>
-            <span className="font-semibold">{settings?.store_name}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{settings?.store_name}</span>
+            <SyncPill />
           </header>
         )}
         {due && (

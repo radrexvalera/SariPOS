@@ -1,6 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { session$, setSession, setUnauthorizedHandler } from './api';
 import { account, configured, device, selectAccount, usingAccount } from './lib/supabase';
+import { isNetworkError, onNetChange } from './offline/net';
+import { pendingCount } from './offline/outbox';
+import {
+  checkPinOffline, getFloorUser, loadMe, rememberPin, saveMe, setFloorScope, setFloorUser, whenOnline,
+} from './offline/floor';
 import { setCurrency } from './lib/format';
 import { withDefaults } from '../shared/settings.js';
 
@@ -8,6 +13,41 @@ const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
 
 export const ROLE_LEVEL = { staff: 0, cashier: 1, manager: 2, owner: 3 };
+
+// The PIN of an offline login, kept in memory only, to log in on the server
+// once the signal is back.
+let offlinePin = null;   // {employeeId, pin}
+
+/** A device's PIN login, as the register sees it: the server's, unless this phone switched user offline. */
+async function reconcileFloorUser(me, uid) {
+  if (!me?.store || me.via === 'account') return me;
+  const storeId = me.store.id;
+  const local = await getFloorUser(storeId, uid);
+  const server = me.employee;
+  if (local === undefined) { await setFloorUser(storeId, uid, server); return me; }   // first run with offline support
+  if ((local?.id || null) === (server?.id || null)) return me;
+  if (local && offlinePin?.employeeId === local.id) {
+    try {
+      const after = await session$.pinLogin(offlinePin.pin);
+      offlinePin = null;
+      return after;
+    } catch (e) { if (isNetworkError(e)) throw e; }
+  }
+  // Nobody (or someone else) is logged in here now: the server follows.
+  await session$.pinLogout();
+  await setFloorUser(storeId, uid, null);
+  return session$.whoami();
+}
+
+/** The last known whoami, with the register user this phone has now (offline). */
+async function offlineMe(uid) {
+  const me = await loadMe(uid);
+  if (!me) return null;
+  if (!me.store || me.via === 'account' || usingAccount()) return me;
+  const emp = await getFloorUser(me.store.id, uid);
+  if (emp === undefined) return me;
+  return { ...me, employee: emp, level: emp ? Math.min(2, ROLE_LEVEL[emp.role] ?? -1) : -1 };
+}
 
 /**
  * Who is using the app:
@@ -23,26 +63,42 @@ export function AuthProvider({ children }) {
   const apply = useCallback((me, extra = {}) => {
     const settings = me?.settings ? withDefaults(me.settings) : null;
     if (settings) setCurrency(settings.currency);
-    setSession({ store: me?.store || null, settings });
-    setState((s) => ({ ...s, ...extra, loading: false, error: null, viaAccount: usingAccount(), me: { ...me, settings } }));
+    setSession({ store: me?.store || null, settings, user: me?.employee || null });
+    if (me?.store && me.user_id) setFloorScope({ storeId: me.store.id, uid: me.user_id, client: usingAccount() ? 'account' : 'device' });
+    setState((s) => ({ ...s, offline: false, ...extra, loading: false, error: null, viaAccount: usingAccount(), me: { ...me, settings } }));
   }, []);
 
   const load = useCallback(async () => {
     if (!configured) return setState({ loading: false, error: 'config' });
     // One load at a time; later calls wait for it and then run again.
     const run = async () => {
+      let uid = null;
+      let extra = {};
       try {
         const { data: { session: acct } } = await account.auth.getSession();
         selectAccount(Boolean(acct));
         if (acct) {
+          uid = acct.user.id;
+          extra = { accountEmail: acct.user.email };
           // Signed in with email: links any store invitation for this address.
-          return apply(await session$.claimInvites(), { accountEmail: acct.user.email });
+          const me = await session$.claimInvites();
+          saveMe(uid, me);
+          apply(me, extra);
+        } else {
+          const { data: { session: dev } } = await device.auth.getSession();
+          if (!dev) return apply(null, { accountEmail: null });
+          uid = dev.user.id;
+          extra = { accountEmail: null };
+          const me = await reconcileFloorUser(await session$.whoami(), uid);
+          saveMe(uid, me);
+          apply(me, extra);
         }
-        const { data: { session: dev } } = await device.auth.getSession();
-        if (!dev) return apply(null, { accountEmail: null });
-        apply(await session$.whoami(), { accountEmail: null });
+        whenOnline();
       } catch (e) {
-        setState((s) => ({ ...s, loading: false, error: e.message }));
+        // No signal: carry on with the last known copy.
+        const me = uid && isNetworkError(e) ? await offlineMe(uid) : null;
+        if (me) return apply(me, { ...extra, offline: true });
+        setState((s) => ({ ...s, loading: false, error: isNetworkError(e) ? 'No internet connection. This device needs signal the first time it is used.' : e.message }));
       }
     };
     const prev = loading.current;
@@ -51,6 +107,11 @@ export function AuthProvider({ children }) {
     await next;
     if (loading.current === next) loading.current = null;
   }, [apply]);
+
+  // Back online after starting offline: check in with the server again.
+  const offlineRef = useRef(false);
+  offlineRef.current = Boolean(state.offline);
+  useEffect(() => onNetChange((up) => { if (up && offlineRef.current) load(); }), [load]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => load());
@@ -98,14 +159,43 @@ export function AuthProvider({ children }) {
     },
     async pinLogin(pin) {
       selectAccount(false);
-      const result = await session$.pinLogin(pin);
-      apply(result, {});
+      const storeId = me?.store?.id;
+      const uid = me?.user_id;
+      try {
+        const result = await session$.pinLogin(pin);
+        if (storeId && uid && result.employee) {
+          await setFloorUser(storeId, uid, result.employee);
+          rememberPin(storeId, pin, result.employee).catch(() => {});
+          saveMe(uid, result);
+        }
+        offlinePin = null;
+        apply(result, {});
+      } catch (e) {
+        if (!isNetworkError(e) || !storeId || !uid) throw e;
+        // No signal: check the PIN against the ones learned on this phone.
+        const emp = await checkPinOffline(storeId, pin);
+        await setFloorUser(storeId, uid, emp);
+        offlinePin = { employeeId: emp.id, pin };
+        apply({ ...me, employee: emp, level: Math.min(2, ROLE_LEVEL[emp.role] ?? -1) }, { offline: true });
+      }
     },
     async signOut() {
       if (state.viaAccount) {
+        const waiting = await pendingCount('account');
+        if (waiting && !window.confirm(`${waiting} sale${waiting === 1 ? '' : 's'} or shift action${waiting === 1 ? '' : 's'} from this login ${waiting === 1 ? 'has' : 'have'} not been uploaded yet. They upload only while you are signed in. Sign out anyway?`)) return;
         await account.auth.signOut();
       } else {   // a PIN login on a linked device (whoami reports it as via 'device')
-        try { await session$.pinLogout(); } catch { /* ignore */ }
+        const storeId = me?.store?.id;
+        if (storeId && me?.user_id) await setFloorUser(storeId, me.user_id, null);
+        offlinePin = null;
+        try { await session$.pinLogout(); } catch (e) {
+          if (!isNetworkError(e)) throw e;
+          // No signal: log out on this phone now; the server follows when the
+          // signal is back (reconcileFloorUser), so a later login is not undone.
+          apply({ ...me, employee: null, level: -1 }, { offline: true });
+          return;
+        }
+        if (state.offline) { apply({ ...me, employee: null, level: -1 }, { offline: true }); return; }
       }
       localStorage.removeItem('saripos_cart');
       await load();
@@ -129,7 +219,7 @@ export function AuthProvider({ children }) {
     setSettings(settings) {
       const full = withDefaults(settings);
       setCurrency(full.currency);
-      setSession({ store: me?.store || null, settings: full });
+      setSession({ store: me?.store || null, settings: full, user: me?.employee || null });
       setState((s) => ({ ...s, me: { ...s.me, settings: full } }));
     },
   };

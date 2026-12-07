@@ -7,33 +7,13 @@ import {
 import { api } from '../../api';
 import { useAuth, useToast } from '../../context';
 import { money } from '../../lib/format';
-import { applyDeals, dealHints } from '../../../shared/deals.js';
+import { cartTotals } from '../../../shared/sale.js';
 import { Modal, Field, Loading, Spinner, Empty } from '../../components/ui';
+import SyncPill from '../../components/SyncPill';
 
 const CART_KEY = 'saripos_cart';
 const emptyCart = () => ({ lines: [], discount_ids: [], customer: null, order_type: null, ticket_id: null, ticket_name: '' });
 const lineKey = (l) => [l.item_id, l.variant_id || '', [...l.modifier_ids].sort().join('.'), l.note || ''].join('|');
-
-// Mirrors priceCart on the server: bundle deals first, then ticket discounts on what is left.
-export function cartTotals(cart, catalog, settings) {
-  const subtotal = cart.lines.reduce((s, l) => s + l.unit_price * l.qty, 0);
-  const catOf = Object.fromEntries((catalog?.items || []).map((i) => [i.id, i.category_id]));
-  const dealLines = cart.lines.map((l) => ({
-    item_id: l.item_id, category_id: catOf[l.item_id] ?? null, qty: l.qty,
-    base_price: l.unit_price - (l.modifiers || []).reduce((s, m) => s + (m.price || 0), 0),
-  }));
-  const deals = applyDeals(dealLines, catalog?.deals);
-  const hints = dealHints(dealLines, catalog?.deals);
-  const afterDeals = subtotal - deals.reduce((s, d) => s + d.amount, 0);
-  const applied = [...deals, ...(catalog?.discounts || []).filter((d) => cart.discount_ids.includes(d.id))
-    .map((d) => ({ ...d, amount: d.type === 'percent' ? afterDeals * d.value / 100 : d.value }))];
-  const discount = Math.min(subtotal, applied.reduce((s, d) => s + d.amount, 0));
-  const net = subtotal - discount;
-  const rate = Number(settings.tax_rate || 0) / 100;
-  const tax = settings.tax_inclusive ? net - net / (1 + rate) : net * rate;
-  const total = settings.tax_inclusive ? net : net + tax;
-  return { subtotal, applied, hints, discount, tax, total: Math.round(total * 100) / 100, count: cart.lines.reduce((s, l) => s + l.qty, 0) };
-}
 
 export default function Register() {
   const { settings } = useAuth();
@@ -145,6 +125,7 @@ export default function Register() {
             <input ref={searchRef} className="input pl-9" placeholder="Search items or scan barcode" value={search}
               onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} />
           </div>
+          <SyncPill />
         </div>
         <div className="scroll-thin flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2">
           <CatTab active={category === 'all'} onClick={() => setCategory('all')} color="#0f172a">All items</CatTab>
@@ -229,11 +210,12 @@ function CatTab({ active, onClick, color, children }) {
 function ItemTile({ item, inCart, onAdd, onRemove }) {
   const from = item.variants.length ? Math.min(...item.variants.map((v) => v.price)) : item.price;
   const out = item.track_stock && item.stock <= 0;
+  const [broken, setBroken] = useState(false);   // photo not reachable (e.g. no signal): show initials
   return (
     <div className={`relative flex flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ${inCart ? 'ring-2 ring-brand-600' : 'ring-slate-200 hover:ring-slate-300'}`}>
       <button onClick={onAdd} className="flex flex-1 flex-col text-left transition active:scale-[0.97]">
-      {item.image ? (
-        <img src={item.image} alt="" className="aspect-[3/2] w-full object-cover sm:aspect-[4/3]" />
+      {item.image && !broken ? (
+        <img src={item.image} alt="" onError={() => setBroken(true)} className="aspect-[3/2] w-full object-cover sm:aspect-[4/3]" />
       ) : (
         <div className="flex aspect-[3/2] w-full items-center justify-center text-2xl font-bold text-white/90 sm:aspect-[4/3] sm:text-3xl" style={{ background: item.color }}>
           {item.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}
@@ -550,11 +532,8 @@ function PaymentDialog({ cart, totals, settings, onClose, onPaid }) {
   async function pay() {
     setBusy(true);
     try {
-      const sale = await api.post('/sales', {
-        lines: cart.lines.map((l) => ({ item_id: l.item_id, variant_id: l.variant_id, modifier_ids: l.modifier_ids, qty: l.qty, note: l.note })),
-        discount_ids: cart.discount_ids, customer_id: cart.customer?.id, order_type: cart.order_type,
-        payment_type: type, amount_paid: paid, note, ticket_id: cart.ticket_id,
-      });
+      // Saved on the phone at once; uploaded when there is signal.
+      const sale = await api.post('/sales', { cart, totals, payment_type: type, amount_paid: paid, note });
       onPaid(sale);
     } catch (e) { toast(e.message, 'error'); setBusy(false); }
   }

@@ -126,10 +126,15 @@ Database changes go in a new file in `supabase/migrations/` (never edit one that
 
 ## Notes and limits
 
-- Every action goes through Supabase, so the register needs internet. Sales carry an ID made on the device, so a sale retried after a dropped connection is saved only once. Offline selling is not built yet.
+- **Works with weak or no signal (the register).** The app installs itself on the phone (service worker), so it opens without signal. The menu, the logged-in user and the shift are kept on the phone. Sales, pay in/out and shift open/close are saved on the phone first and uploaded in order when there is signal (`src/offline/`, `sync_sale` / `sync_shift` in `0011_offline.sql`); each has an ID made on the phone, so a retry never doubles anything. The green/amber pill shows Online / Offline and how many uploads are waiting; tap it to upload now or retry.
+  - Receipt numbers are made on the phone: `<4 letters of the device>-<number>`, e.g. `553E-0012`.
+  - The server keeps the prices the phone charged (a price change reaches a phone the next time it has signal).
+  - PIN login without signal works for anyone who logged in on that phone with signal in the last 30 days (PINs are stored hashed, locked for 5 minutes after 8 wrong tries).
+  - Each phone has its own shift and cash drawer.
+  - Needs signal: the first use of a phone, back office, refunds, open tickets, customers, reports, the time clock (offline time clock is next).
 - Face recognition uses face-api.js in the browser. It has no liveness check, so someone could hold up a photo of a coworker. Every punch photo is kept so managers can review it. Camera access needs HTTPS (Netlify provides it).
 - Statutory tables are in `shared/payroll.js`. Update them when SSS, PhilHealth, Pag-IBIG or BIR change their rates.
-- Not included yet: holiday and rest-day premiums, night differential, leave management, split payments, kitchen display, offline mode, BIR-accredited receipts.
+- Not included yet: holiday and rest-day premiums, night differential, leave management, split payments, kitchen display, offline time clock, BIR-accredited receipts.
 
 ## Project layout
 

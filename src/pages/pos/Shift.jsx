@@ -28,7 +28,7 @@ export default function Shift() {
   }
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title={`Shift #${shift.id}`} subtitle={`Opened ${dateTime(shift.opened_at)} by ${shift.opened_by_name}`} actions={
+      <PageHeader title="Shift" subtitle={`Opened ${dateTime(shift.opened_at)}${shift.opened_by_name ? ` by ${shift.opened_by_name}` : ''}`} actions={
         <>
           <button className="btn-secondary" onClick={() => setDialog('in')}><ArrowDownCircle size={16} /> Pay in</button>
           <button className="btn-secondary" onClick={() => setDialog('out')}><ArrowUpCircle size={16} /> Pay out</button>

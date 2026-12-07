@@ -36,6 +36,9 @@ export default function Receipts() {
           <input className="input pl-9" placeholder="Receipt # or customer" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
+      {list?.offline && (
+        <p className="mb-3 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900">No signal: showing only the sales made on this phone in the last 3 days.</p>
+      )}
       <div className="card overflow-hidden">
         {!list ? <Loading /> : list.length === 0 ? <Empty icon={ReceiptIcon} title="No receipts in this period" /> : (
           <div className="overflow-x-auto">
@@ -48,6 +51,7 @@ export default function Receipts() {
                       #{r.receipt_no}
                       {r.kind === 'refund' && <span className="badge ml-2 bg-red-100 text-red-700">Refund</span>}
                       {r.refund_count > 0 && <span className="badge ml-2 bg-amber-100 text-amber-800">Refunded</span>}
+                      {r.pending && <span className="badge ml-2 bg-sky-100 text-sky-800">Not uploaded yet</span>}
                     </td>
                     <td className="whitespace-nowrap text-slate-500">{dateTime(r.created_at)}</td>
                     <td>{r.employee_name}</td>

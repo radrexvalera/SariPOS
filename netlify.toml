@@ -19,6 +19,12 @@
   [headers.values]
     Cache-Control = "no-cache"
 
+# The service worker must be checked on every visit so updates arrive.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
 [[headers]]
   for = "/assets/*"
   [headers.values]

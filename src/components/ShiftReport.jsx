@@ -8,7 +8,7 @@ export function ShiftReport({ shift, settings }) {
   return (
     <div style={{ width: '72mm', margin: '0 auto', fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 12, color: '#000' }}>
       <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 14 }}>{settings.store_name}</div>
-      <div style={{ textAlign: 'center' }}>SHIFT REPORT #{shift.id}</div>
+      <div style={{ textAlign: 'center' }}>SHIFT REPORT</div>
       <hr />
       {row('Opened', dateTime(shift.opened_at))}
       {row('By', shift.opened_by_name)}
