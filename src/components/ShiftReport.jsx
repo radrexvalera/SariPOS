@@ -1,3 +1,4 @@
+import { showTax } from '../../shared/settings.js';
 import { money, dateTime } from '../lib/format';
 
 export function ShiftReport({ shift, settings }) {
@@ -19,7 +20,7 @@ export function ShiftReport({ shift, settings }) {
       {row('Refunds', money(-shift.totals.refunds))}
       {row('Discounts', money(-(shift.totals.discounts)))}
       {row('Net sales', money(shift.totals.net), true)}
-      {row('Taxes', money(shift.totals.taxes))}
+      {showTax(settings, shift.totals.taxes) && row(settings.tax_name || 'Taxes', money(shift.totals.taxes))}
       {row('Receipts', shift.totals.receipts)}
       <hr />
       {shift.payments.map((p) => row(p.payment_type, money(p.sales + p.refunds)))}

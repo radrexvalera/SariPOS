@@ -69,12 +69,20 @@ export default function Settings() {
       </Section>
 
       <Section title="Register" desc="How the point of sale behaves.">
+        <Toggle checked={f.tax_enabled !== false} onChange={set('tax_enabled')} label={`Charge ${f.tax_name || 'VAT'}`}
+          hint="Turn off if the store is not VAT-registered (e.g. non-VAT or below the VAT threshold). New sales then carry no VAT; past receipts keep theirs." />
+        {f.tax_enabled !== false && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Tax name"><input className="input" value={f.tax_name} onChange={set('tax_name')} /></Field>
+              <Field label="Tax rate (%)"><input className="input" type="number" step="any" min="0" value={f.tax_rate} onChange={set('tax_rate', true)} /></Field>
+            </div>
+            <Toggle checked={f.tax_inclusive} onChange={set('tax_inclusive')} label="Prices include tax" hint="On: menu prices already include VAT. Off: tax is added at checkout." />
+          </>
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Tax name"><input className="input" value={f.tax_name} onChange={set('tax_name')} /></Field>
-          <Field label="Tax rate (%)"><input className="input" type="number" step="any" min="0" value={f.tax_rate} onChange={set('tax_rate', true)} /></Field>
           <Field label="Loyalty points (% of sale)" hint="0 turns loyalty off"><input className="input" type="number" step="any" min="0" value={f.loyalty_percent} onChange={set('loyalty_percent', true)} /></Field>
         </div>
-        <Toggle checked={f.tax_inclusive} onChange={set('tax_inclusive')} label="Prices include tax" hint="On: menu prices already include VAT. Off: tax is added at checkout." />
         <Toggle checked={f.require_shift} onChange={set('require_shift')} label="Require an open shift to sell" hint="Tracks the cash drawer per shift." />
         <Field label="Payment methods" hint="Comma separated. Keep “Cash” so change is computed."><ListInput value={f.payment_types} onChange={set('payment_types')} /></Field>
         <Field label="Order types" hint="Comma separated. Leave empty to hide."><ListInput value={f.order_types} onChange={set('order_types')} /></Field>

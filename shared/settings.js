@@ -7,6 +7,7 @@ export const DEFAULT_SETTINGS = {
   phone: '',
   tin: '',
   currency: '₱',
+  tax_enabled: true,   // off: no VAT/tax on new sales (not VAT-registered)
   tax_name: 'VAT',
   tax_rate: 12,
   tax_inclusive: true,
@@ -29,3 +30,10 @@ export const DEFAULT_SETTINGS = {
 };
 
 export const withDefaults = (data) => ({ ...DEFAULT_SETTINGS, ...(data || {}) });
+
+/** The tax rate in force for new sales (0 when VAT/tax is turned off). */
+export const taxRate = (s) => (s?.tax_enabled === false ? 0 : Number(s?.tax_rate || 0));
+/** Show a VAT line on a receipt/total: VAT is on, or the sale carried some (made before it was turned off). */
+export const showTax = (s, taxTotal) => taxRate(s) > 0 || Number(taxTotal || 0) !== 0;
+/** "VAT 12% (incl.)" */
+export const taxLabel = (s, incl = ' (incl.)') => `${s.tax_name || 'VAT'}${taxRate(s) > 0 ? ` ${s.tax_rate}%` : ''}${s.tax_inclusive ? incl : ''}`;

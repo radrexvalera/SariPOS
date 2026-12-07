@@ -180,3 +180,31 @@ describe('the register math agrees with the server', () => {
     await db.query(`update public.store_settings set data = data || '{"tax_rate": 0, "tax_inclusive": true}' where store_id = $1`, [store.id]);
   });
 });
+
+describe('VAT on/off', () => {
+  it('charges no VAT when the store turns it off, on the register and on the server, and reports it', async () => {
+    const on = { tax_enabled: true, tax_rate: 12, tax_inclusive: false };
+    const off = { ...on, tax_enabled: false };
+    const cart = { lines: [{ item_id: items.rice, name: 'Plain Rice', unit_price: 25, qty: 4 }], discount_ids: [] };
+    expect(cartTotals(cart, {}, on)).toMatchObject({ tax: 12, total: 112 });
+    expect(cartTotals(cart, {}, off)).toMatchObject({ tax: 0, total: 100 });
+
+    const sell = (settings, order_type) => db.query(`update public.store_settings set data = data || $2::jsonb where store_id = $1`, [store.id, JSON.stringify(settings)])
+      .then(() => as(db, phoneB, async (tx) => {
+        await rpc(tx, 'pin_login', ['1234']);
+        return rpc(tx, 'create_sale', [{ lines: [{ item_id: items.rice, qty: 4 }], amount_paid: 500, order_type }]);
+      }));
+    const withVat = await sell(on, 'Dine in');
+    expect([withVat.tax_total, withVat.total].map(Number)).toEqual([12, 112]);
+    const noVat = await sell(off, 'Take out');
+    expect([noVat.tax_total, noVat.total].map(Number)).toEqual([0, 100]);
+    // The rate is kept for when VAT is turned back on.
+    const s = (await db.query('select public.settings_of($1) as s', [store.id])).rows[0].s;
+    expect([s.tax_enabled, s.tax_rate]).toEqual([false, 12]);
+
+    const r = await as(db, phoneB, (tx) => rpc(tx, 'report_summary', [new Date(Date.now() - 60000).toISOString(), new Date(Date.now() + 60000).toISOString(), 0]));
+    expect(r.by_order_type.map((x) => [x.name, Number(x.net)])).toEqual(expect.arrayContaining([['Dine in', 112], ['Take out', 100]]));
+    expect(Number(r.totals.taxed_sales)).toBeGreaterThanOrEqual(100);
+    await db.query(`update public.store_settings set data = data || '{"tax_enabled": true, "tax_rate": 0, "tax_inclusive": true}' where store_id = $1`, [store.id]);
+  });
+});

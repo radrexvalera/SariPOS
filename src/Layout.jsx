@@ -39,6 +39,29 @@ const NAV = [
   ] },
 ];
 
+/** Phones and tablets: the most used pages one tap away; "More" opens the full menu. */
+function BottomNav({ can, onMore }) {
+  const tabs = [
+    { to: '/', label: 'Register', icon: ShoppingCart, role: 'cashier', end: true },
+    { to: '/receipts', label: 'Receipts', icon: Receipt, role: 'cashier' },
+    { to: '/shift', label: 'Shift', icon: Wallet, role: 'cashier' },
+    can('manager') ? { to: '/admin', label: 'Sales', icon: BarChart3, role: 'manager', end: true }
+      : { to: '/customers', label: 'Customers', icon: Users, role: 'cashier' },
+  ].filter((t) => can(t.role));
+  if (!tabs.length) return null;
+  const cls = (active) => `flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] font-medium ${active ? 'text-brand-700' : 'text-slate-500'}`;
+  return (
+    <nav className="flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Main">
+      {tabs.map((t) => (
+        <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cls(isActive)}>
+          {({ isActive }) => (<><t.icon size={22} strokeWidth={isActive ? 2.4 : 2} /> {t.label}</>)}
+        </NavLink>
+      ))}
+      <button type="button" onClick={onMore} className={cls(false)}><Menu size={22} /> More</button>
+    </nav>
+  );
+}
+
 export default function Layout() {
   const { user, settings, signOut, can, isAdmin, via, store, subscription, hris } = useAuth();
   // Remind managers and owners as the end of the trial or paid period gets close.
@@ -138,6 +161,7 @@ export default function Layout() {
             <Outlet context={{ openMenu: () => setOpen(true) }} />
           </Suspense>
         </main>
+        <BottomNav can={can} onMore={() => setOpen(true)} />
       </div>
       {password && <PasswordDialog onClose={() => setPassword(false)} />}
     </div>

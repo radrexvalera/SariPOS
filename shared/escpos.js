@@ -4,6 +4,7 @@
 //   { t: 'lr', l, r, bold }      left text + right-aligned value on one line
 //   { t: 'rule' }                dashed line
 //   { t: 'feed', n }
+import { showTax, taxLabel } from './settings.js';
 
 const ESC = 0x1b, GS = 0x1d;
 
@@ -108,9 +109,7 @@ export function receiptDoc(sale, settings) {
   doc.push({ t: 'lr', l: 'Subtotal', r: money(sale.subtotal, cur) });
   for (const d of sale.discounts || []) doc.push({ t: 'lr', l: d.name, r: money(-d.amount, cur) });
   if (!sale.discounts?.length && sale.discount_total) doc.push({ t: 'lr', l: 'Discounts', r: money(-sale.discount_total, cur) });
-  if (Number(settings.tax_rate) > 0) {
-    doc.push({ t: 'lr', l: `${settings.tax_name} ${settings.tax_rate}%${settings.tax_inclusive ? ' (incl.)' : ''}`, r: money(sale.tax_total, cur) });
-  }
+  if (showTax(settings, sale.tax_total)) doc.push({ t: 'lr', l: taxLabel(settings), r: money(sale.tax_total, cur) });
   doc.push({ t: 'text', s: `TOTAL ${money(sale.total, cur)}`, align: 'right', bold: true, size: 'tall' });
   doc.push({ t: 'lr', l: sale.payment_type, r: money(sale.amount_paid, cur) });
   if (sale.change_due > 0) doc.push({ t: 'lr', l: 'Change', r: money(sale.change_due, cur) });
@@ -137,7 +136,7 @@ export function shiftDoc(shift, settings) {
   doc.push({ t: 'lr', l: 'Refunds', r: money(-shift.totals.refunds, cur) });
   doc.push({ t: 'lr', l: 'Discounts', r: money(-shift.totals.discounts, cur) });
   doc.push({ t: 'lr', l: 'Net sales', r: money(shift.totals.net, cur), bold: true });
-  doc.push({ t: 'lr', l: 'Taxes', r: money(shift.totals.taxes, cur) });
+  if (showTax(settings, shift.totals.taxes)) doc.push({ t: 'lr', l: settings.tax_name || 'Taxes', r: money(shift.totals.taxes, cur) });
   doc.push({ t: 'lr', l: 'Receipts', r: String(shift.totals.receipts) });
   doc.push({ t: 'rule' });
   for (const p of shift.payments) doc.push({ t: 'lr', l: p.payment_type, r: money(p.sales + p.refunds, cur) });

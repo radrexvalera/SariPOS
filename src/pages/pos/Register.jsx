@@ -8,6 +8,7 @@ import { api } from '../../api';
 import { useAuth, useToast } from '../../context';
 import { money } from '../../lib/format';
 import { cartTotals } from '../../../shared/sale.js';
+import { taxLabel, taxRate } from '../../../shared/settings.js';
 import { Modal, Field, Loading, Spinner, Empty } from '../../components/ui';
 import SyncPill from '../../components/SyncPill';
 
@@ -300,7 +301,7 @@ function CartPanel({ cart, setCart, totals, settings, onEditLine, onRemove, onCl
         {totals.applied.map((d) => (
           <Line key={d.id} l={<span className="text-brand-700">{d.name}{d.type === 'percent' ? ` (${d.value}%)` : ''}</span>} r={<span className="text-brand-700">-{money(d.amount)}</span>} />
         ))}
-        {settings.tax_rate > 0 && <Line l={<span className="text-slate-500">{settings.tax_name} {settings.tax_rate}%{settings.tax_inclusive ? ' (included)' : ''}</span>} r={<span className="text-slate-500">{money(totals.tax)}</span>} />}
+        {taxRate(settings) > 0 && <Line l={<span className="text-slate-500">{taxLabel(settings, ' (included)')}</span>} r={<span className="text-slate-500">{money(totals.tax)}</span>} />}
         <div className="mt-1 flex items-baseline justify-between">
           <span className="text-base font-bold">Total</span>
           <span className="text-2xl font-bold tabular-nums">{money(totals.total)}</span>

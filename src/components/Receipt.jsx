@@ -1,3 +1,4 @@
+import { showTax, taxLabel } from '../../shared/settings.js';
 import { money, dateTime } from '../lib/format';
 
 /** Thermal-printer style receipt (58/80mm friendly). */
@@ -31,7 +32,7 @@ export default function Receipt({ sale, settings }) {
       <Row l="Subtotal" r={money(sale.subtotal)} />
       {sale.discounts?.map((d) => <Row key={d.id} l={`Discount: ${d.name}`} r={`-${money(d.amount)}`} />)}
       {!sale.discounts?.length && sale.discount_total !== 0 && <Row l="Discounts" r={money(-sale.discount_total)} />}
-      {settings.tax_rate > 0 && <Row l={`${settings.tax_name} ${settings.tax_rate}%${settings.tax_inclusive ? ' (incl.)' : ''}`} r={money(sale.tax_total)} />}
+      {showTax(settings, sale.tax_total) && <Row l={taxLabel(settings)} r={money(sale.tax_total)} />}
       <Row l={<b style={{ fontSize: 14 }}>TOTAL</b>} r={<b style={{ fontSize: 14 }}>{money(sale.total)}</b>} />
       <Row l={sale.payment_type} r={money(sale.amount_paid)} />
       {sale.change_due > 0 && <Row l="Change" r={money(sale.change_due)} />}

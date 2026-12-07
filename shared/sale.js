@@ -4,6 +4,7 @@
 //   subtotal = sum of round(unit_price × qty, 2)
 //   total    = subtotal − discount_total (+ tax when prices exclude tax)
 import { applyDeals, dealHints } from './deals.js';
+import { taxRate } from './settings.js';
 
 export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -27,7 +28,7 @@ export function cartTotals(cart, catalog, settings) {
     .map((d) => ({ ...d, amount: round2(d.type === 'percent' ? afterDeals * d.value / 100 : d.value) }))];
   const discount = round2(Math.min(subtotal, applied.reduce((s, d) => s + d.amount, 0)));
   const net = round2(subtotal - discount);
-  const rate = Number(settings?.tax_rate || 0) / 100;
+  const rate = taxRate(settings) / 100;
   const inclusive = settings?.tax_inclusive ?? true;
   const tax = inclusive ? round2(net - net / (1 + rate)) : round2(net * rate);
   const total = inclusive ? net : round2(net + tax);
