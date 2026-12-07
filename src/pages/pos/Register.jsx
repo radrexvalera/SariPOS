@@ -97,6 +97,17 @@ export default function Register() {
     if (hit) { tapItem(hit); setSearch(''); }
   }
 
+  /** Takes one off the most recently added line of this item. */
+  function removeOne(item) {
+    setCart((c) => {
+      const idx = c.lines.findLastIndex((l) => l.item_id === item.id);
+      if (idx < 0) return c;
+      const l = c.lines[idx];
+      const lines = l.qty > 1 ? c.lines.map((x, i) => (i === idx ? { ...x, qty: x.qty - 1 } : x)) : c.lines.filter((_, i) => i !== idx);
+      return { ...c, lines };
+    });
+  }
+
   const updateLine = (key, patch) => setCart((c) => ({ ...c, lines: c.lines.map((l) => (l.key === key ? { ...l, ...patch } : l)) }));
   const removeLine = (key) => setCart((c) => ({ ...c, lines: c.lines.filter((l) => l.key !== key) }));
   const clearCart = () => { setCart(emptyCart()); setShowCart(false); };
@@ -152,7 +163,7 @@ export default function Register() {
               </Empty>
             ) : (
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(130px,1fr))] sm:gap-2.5">
-                {visible.map((i) => <ItemTile key={i.id} item={i} inCart={inCart[i.id]} onClick={() => tapItem(i)} />)}
+                {visible.map((i) => <ItemTile key={i.id} item={i} inCart={inCart[i.id]} onAdd={() => tapItem(i)} onRemove={() => removeOne(i)} />)}
               </div>
             )}
           </div>
@@ -215,12 +226,12 @@ function CatTab({ active, onClick, color, children }) {
   );
 }
 
-function ItemTile({ item, inCart, onClick }) {
+function ItemTile({ item, inCart, onAdd, onRemove }) {
   const from = item.variants.length ? Math.min(...item.variants.map((v) => v.price)) : item.price;
   const out = item.track_stock && item.stock <= 0;
   return (
-    <button onClick={onClick} className={`group relative flex flex-col overflow-hidden rounded-xl bg-white text-left shadow-sm ring-1 transition active:scale-[0.97] ${inCart ? 'ring-2 ring-brand-600' : 'ring-slate-200 hover:ring-slate-300'}`}>
-      {inCart > 0 && <span className="absolute right-1.5 top-1.5 min-w-6 rounded-full bg-brand-600 px-1.5 py-0.5 text-center text-xs font-bold text-white shadow">{inCart}</span>}
+    <div className={`relative flex flex-col overflow-hidden rounded-xl bg-white shadow-sm ring-1 ${inCart ? 'ring-2 ring-brand-600' : 'ring-slate-200 hover:ring-slate-300'}`}>
+      <button onClick={onAdd} className="flex flex-1 flex-col text-left transition active:scale-[0.97]">
       {item.image ? (
         <img src={item.image} alt="" className="aspect-[3/2] w-full object-cover sm:aspect-[4/3]" />
       ) : (
@@ -233,7 +244,17 @@ function ItemTile({ item, inCart, onClick }) {
         <span className="mt-auto pt-1 text-sm tabular-nums text-slate-500">{item.variants.length > 1 ? 'from ' : ''}{money(from)}</span>
         {item.track_stock && <span className={`text-xs ${out ? 'font-semibold text-red-600' : item.stock <= item.low_stock ? 'text-amber-600' : 'text-slate-400'}`}>{out ? 'Out of stock' : `${item.stock} in stock`}</span>}
       </div>
-    </button>
+      </button>
+      {inCart > 0 ? (
+        <div className="flex h-10 items-stretch border-t border-brand-100 bg-brand-50">
+          <button onClick={onRemove} className="flex flex-1 items-center justify-center text-brand-800 active:bg-brand-100" aria-label={`One less ${item.name}`}><Minus size={18} strokeWidth={2.5} /></button>
+          <span className="flex min-w-8 items-center justify-center text-base font-bold tabular-nums text-brand-800" aria-live="polite">{inCart}</span>
+          <button onClick={onAdd} className="flex flex-1 items-center justify-center text-brand-800 active:bg-brand-100" aria-label={`One more ${item.name}`}><Plus size={18} strokeWidth={2.5} /></button>
+        </div>
+      ) : (
+        <button onClick={onAdd} className="flex h-10 items-center justify-center border-t border-slate-100 text-slate-500 active:bg-slate-100" aria-label={`Add ${item.name}`}><Plus size={18} strokeWidth={2.5} /></button>
+      )}
+    </div>
   );
 }
 

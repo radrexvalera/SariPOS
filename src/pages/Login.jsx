@@ -5,7 +5,7 @@ import { useAuth } from '../context';
 import { PinPad } from '../components/ui';
 
 export default function Login() {
-  const { pinLogin, store, me, leaveStore } = useAuth();
+  const { pinLogin, store, me, leaveStore, hris } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(new Date());
@@ -30,9 +30,11 @@ export default function Login() {
           <p className="text-5xl font-bold tabular-nums lg:text-6xl">{now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</p>
           <p className="mt-2 text-slate-400">{now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
         </div>
-        <a href="/timeclock" className="inline-flex w-fit items-center gap-2 rounded-xl bg-white/10 px-5 py-3 font-semibold hover:bg-white/15">
-          <ScanFace size={20} /> Clock in / out
-        </a>
+        {hris ? (
+          <a href="/timeclock" className="inline-flex w-fit items-center gap-2 rounded-xl bg-white/10 px-5 py-3 font-semibold hover:bg-white/15">
+            <ScanFace size={20} /> Clock in / out
+          </a>
+        ) : <span />}
       </div>
       <div className="flex flex-1 flex-col items-center justify-center bg-slate-100 p-8">
         <h1 className="mb-1 text-xl font-bold text-slate-900">Enter your PIN</h1>

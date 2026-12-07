@@ -80,6 +80,7 @@ export function AuthProvider({ children }) {
     /** {status: free|trial|active|past_due|expired, plan, due_date, days_left, ...} */
     subscription: me?.subscription || null,
     blocked: me?.subscription?.status === 'expired',
+    hris: me?.subscription ? me.subscription.hris !== false : true,   // time clock, attendance, payroll
     via: state.viaAccount ? 'account' : me?.via || null,
     can: (role) => loggedIn && level >= ROLE_LEVEL[role],
 

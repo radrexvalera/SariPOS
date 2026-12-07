@@ -226,7 +226,7 @@ describe('selling', () => {
     const s = stores.find((x) => x.slug === 'ciudadzs-ihaw');
     expect(s.stats.tickets).toBe(3);
     expect(s.subscription.status).toBe('trial');
-    expect(s.subscription.plan.name).toBe('Standard');
+    expect(s.subscription.plan.name).toBe('POS + HRIS');
     expect(s.owners[0].email).toBe('ciudad@example.com');
   });
 });
@@ -291,7 +291,7 @@ describe('subscriptions (SaaS)', () => {
   it('lets a confirmed email account sign up and create its own store on a trial', async () => {
     const opts = await as(db, stranger, (tx) => rpc(tx, 'signup_options'));
     expect(opts.trial_days).toBe(14);
-    expect(opts.plans.map((p) => p.name)).toEqual(['Standard']);
+    expect(opts.plans.map((p) => [p.name, p.price, p.hris])).toEqual([['POS', 599, false], ['POS + HRIS', 799, true]]);
     const me = await as(db, stranger, (tx) => rpc(tx, 'create_my_store', [{ name: 'Kape Kanto', owner_name: 'Stranger', pin: '7777', business_type: 'coffee', seed_sample: true, billing_exempt: true }]));
     expect(me.store.slug).toBe('kape-kanto');
     expect(me.level).toBe(3);
@@ -360,6 +360,42 @@ describe('subscriptions (SaaS)', () => {
     const s = await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [kape.id, { plan_id: id, billing_exempt: true, trial_ends: '2000-01-01' }]));
     expect(s.subscription).toMatchObject({ status: 'free', plan: { name: 'Pro', price: 999 } });
     expect((await as(db, ownerAcct, (tx) => rpc(tx, 'whoami'))).subscription.status).toBe('free');
+  });
+
+  it('keeps the time clock, attendance and payroll to plans with HRIS', async () => {
+    const { plans } = await as(db, admin, (tx) => rpc(tx, 'platform_overview'));
+    const pos = plans.find((p) => p.name === 'POS');
+    const full = plans.find((p) => p.name === 'POS + HRIS');
+    await db.query(`update public.store_settings set data = data || '{"require_photo": false}' where store_id = $1`, [ihaw.id]);
+
+    const s = await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [ihaw.id, { plan_id: pos.id }]));
+    expect(s.subscription).toMatchObject({ hris: false, plan: { name: 'POS', hris: false } });
+    await as(db, device1, async (tx) => {
+      expect((await rpc(tx, 'whoami')).subscription.hris).toBe(false);
+      await fails(sp(tx, rpc, 'timeclock_punch', [{ method: 'pin', pin: '1234' }]), /not in this store's plan/);
+    });
+    // Selling still works on POS.
+    await as(db, device1, async (tx) => {
+      await rpc(tx, 'pin_login', ['1234']);
+      expect((await rpc(tx, 'whoami')).level).toBe(2);
+    });
+
+    await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [ihaw.id, { plan_id: full.id }]));
+    const punch = await as(db, device1, (tx) => rpc(tx, 'timeclock_punch', [{ method: 'pin', pin: '1234' }]));
+    expect(punch.action).toBe('in');
+
+    // A store that is never billed gets HRIS on any plan.
+    const k = await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [kape.id, { plan_id: pos.id }]));
+    expect(k.subscription).toMatchObject({ status: 'free', hris: true });
+
+    // Without HRIS, the owner cannot read or write payroll or attendance.
+    await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [kape.id, { billing_exempt: false, trial_ends: '2099-01-01' }]));
+    await as(db, ownerAcct, async (tx) => {
+      expect(await rows(tx, 'select * from public.payroll_runs')).toHaveLength(0);
+      expect(await rows(tx, 'select * from public.attendance')).toHaveLength(0);
+      await fails(sp(tx, rows, "insert into public.payroll_runs (period_start, period_end, frequency) values ('2027-01-01', '2027-01-15', 'semi-monthly')"), /row-level security|not in this store/);
+    });
+    await as(db, admin, (tx) => rpc(tx, 'platform_update_store', [kape.id, { billing_exempt: true, plan_id: full.id }]));
   });
 });
 

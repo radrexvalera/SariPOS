@@ -24,7 +24,7 @@ const blank = {
 
 export default function Employees() {
   const toast = useToast();
-  const { settings } = useAuth();
+  const { settings, hris } = useAuth();
   const [list, setList] = useState(null);
   const [editing, setEditing] = useState(null);
   const [enroll, setEnroll] = useState(null);
@@ -35,7 +35,7 @@ export default function Employees() {
   const shown = (list || []).filter((e) => showInactive || e.active);
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Employees" subtitle="Staff profiles, PINs, pay rates, schedules and face enrollment" actions={
+      <PageHeader title="Employees" subtitle={hris ? 'Staff profiles, PINs, pay rates, schedules and face enrollment' : 'Staff profiles and PINs'} actions={
         <button className="btn-primary" onClick={() => setEditing(blank)}><Plus size={16} /> Add employee</button>
       } />
       <label className="mb-3 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive</label>
@@ -43,7 +43,7 @@ export default function Employees() {
         {!list ? <Loading /> : shown.length === 0 ? <Empty icon={UserCog} title="No employees yet" /> : (
           <div className="overflow-x-auto">
             <table className="table">
-              <thead><tr><th>Employee</th><th>Role</th><th>Schedule</th><th className="text-right">Rate</th><th>Face</th><th>Status</th></tr></thead>
+              <thead><tr><th>Employee</th><th>Role</th>{hris && <><th>Schedule</th><th className="text-right">Rate</th><th>Face</th><th>Status</th></>}</tr></thead>
               <tbody>
                 {shown.map((e) => (
                   <tr key={e.id} className={`cursor-pointer ${e.active ? '' : 'opacity-50'}`} onClick={() => setEditing({ ...blank, ...e, pin: '', statutory: !!e.statutory, active: !!e.active })}>
@@ -54,6 +54,7 @@ export default function Employees() {
                       </div>
                     </td>
                     <td className="capitalize">{e.role}</td>
+                    {hris && <>
                     <td className="whitespace-nowrap text-slate-500">{e.schedule_start}–{e.schedule_end}<br /><span className="text-xs">{e.work_days.split(',').map((d) => DAYS[d]).join(' ')}</span></td>
                     <td className="whitespace-nowrap text-right tabular-nums">{e.rate ? <>{money(e.rate)} <span className="text-xs text-slate-500">{PAY[e.pay_type]}</span></> : '—'}</td>
                     <td onClick={(ev) => ev.stopPropagation()}>
@@ -62,6 +63,7 @@ export default function Employees() {
                       </button>
                     </td>
                     <td>{e.clocked_in ? <span className="badge bg-brand-100 text-brand-800">On duty since {time(e.since)}</span> : <span className="text-xs text-slate-400">Off</span>}</td>
+                    </>}
                   </tr>
                 ))}
               </tbody>
@@ -69,16 +71,16 @@ export default function Employees() {
           </div>
         )}
       </div>
-      {editing && <EmployeeForm emp={editing} settings={settings} onClose={() => setEditing(null)} onSaved={(saved) => {
+      {editing && <EmployeeForm emp={editing} settings={settings} hris={hris} onClose={() => setEditing(null)} onSaved={(saved) => {
         setEditing(null); load();
-        if (saved && !saved.face_enrolled && !editing.id) setEnroll(saved);
+        if (hris && saved && !saved.face_enrolled && !editing.id) setEnroll(saved);
       }} />}
       {enroll && <EnrollFace emp={enroll} onClose={() => setEnroll(null)} onDone={() => { setEnroll(null); load(); }} />}
     </div>
   );
 }
 
-function EmployeeForm({ emp, settings, onClose, onSaved }) {
+function EmployeeForm({ emp, settings, hris, onClose, onSaved }) {
   const toast = useToast();
   const { user } = useAuth();
   const [f, setF] = useState(emp);
@@ -108,11 +110,11 @@ function EmployeeForm({ emp, settings, onClose, onSaved }) {
         <button className="btn-primary" onClick={save} disabled={busy}>{busy ? <Spinner /> : 'Save'}</button>
       </>
     }>
-      <div className="mb-5 flex gap-1 rounded-lg bg-slate-100 p-1">
+      {hris && <div className="mb-5 flex gap-1 rounded-lg bg-slate-100 p-1">
         {[['profile', 'Profile'], ['pay', 'Pay & schedule'], ['gov', 'Government IDs']].map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 text-sm font-semibold ${tab === k ? 'bg-white shadow-sm' : 'text-slate-500'}`}>{l}</button>
         ))}
-      </div>
+      </div>}
 
       {tab === 'profile' && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -126,7 +128,7 @@ function EmployeeForm({ emp, settings, onClose, onSaved }) {
           <Field label="Phone"><input className="input" value={f.phone || ''} onChange={set('phone')} /></Field>
           <Field label="Email"><input className="input" type="email" value={f.email || ''} onChange={set('email')} /></Field>
           <Field label="Date hired"><input className="input" type="date" value={f.hired_at || ''} onChange={set('hired_at')} /></Field>
-          <Field label={emp.id ? 'New PIN (leave blank to keep)' : 'PIN'} hint="4–8 digits, unique per employee. Used for login and the time clock.">
+          <Field label={emp.id ? 'New PIN (leave blank to keep)' : 'PIN'} hint={hris ? '4–8 digits, unique per employee. Used for login and the time clock.' : '4–8 digits, unique per employee. Used to log in to the register.'}>
             <input className="input" type="password" inputMode="numeric" autoComplete="new-password" value={f.pin} onChange={set('pin')} />
           </Field>
           {emp.id && <div className="sm:col-span-2"><Toggle checked={f.active} onChange={set('active')} label="Active" hint="Inactive employees cannot log in or clock in." /></div>}

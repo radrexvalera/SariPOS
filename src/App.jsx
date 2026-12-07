@@ -35,6 +35,22 @@ function Guard({ role, children }) {
   return can(role) ? children : <Navigate to="/" replace />;
 }
 
+/** Time clock, attendance and payroll need a plan with HRIS. */
+function Hris({ children, kiosk }) {
+  const { hris, can, via } = useAuth();
+  if (hris) return children;
+  const body = (
+    <>
+      <p>The time clock, attendance and payroll come with the <b>POS + HRIS</b> plan. This store is on a plan without them.</p>
+      {can('owner') && via === 'account'
+        ? <a href="/subscription" className="btn-primary w-full">See plans</a>
+        : <p>Ask the store owner to upgrade.</p>}
+    </>
+  );
+  if (kiosk) return <Message title="Time clock">{body}</Message>;
+  return <div className="mx-auto max-w-lg p-4 sm:p-6"><div className="card space-y-4 p-6 text-sm text-slate-600"><h1 className="text-lg font-bold text-slate-900">Not in your plan</h1>{body}</div></div>;
+}
+
 function Message({ title, children }) {
   return <Card title={title}><div className="space-y-4 text-sm text-slate-600">{children}</div></Card>;
 }
@@ -105,7 +121,7 @@ export default function App() {
           )} />
         ) : (
           /* The time clock kiosk works without anyone logged in. */
-          <Route path="/timeclock" element={<TimeClock />} />
+          <Route path="/timeclock" element={<Hris kiosk><TimeClock /></Hris>} />
         )}
         {!store?.active || blocked ? null : !user ? (
           <Route path="*" element={<Login />} />
@@ -114,7 +130,7 @@ export default function App() {
             <Route index element={<Register />} />
             <Route path="receipts" element={<Receipts />} />
             <Route path="shift" element={<Shift />} />
-            <Route path="my-time" element={<MyTime />} />
+            <Route path="my-time" element={<Hris><MyTime /></Hris>} />
             <Route path="customers" element={<Customers />} />
             <Route path="printer" element={<PrinterSetup />} />
             <Route path="admin" element={<Guard role="manager"><Dashboard /></Guard>} />
@@ -125,9 +141,9 @@ export default function App() {
             <Route path="admin/inventory" element={<Guard role="manager"><Inventory /></Guard>} />
             <Route path="admin/shifts" element={<Guard role="manager"><Shifts /></Guard>} />
             <Route path="admin/employees" element={<Guard role="manager"><Employees /></Guard>} />
-            <Route path="admin/attendance" element={<Guard role="manager"><Attendance /></Guard>} />
-            <Route path="admin/payroll" element={<Guard role="owner"><Payroll /></Guard>} />
-            <Route path="admin/payroll/:id" element={<Guard role="owner"><PayrollRun /></Guard>} />
+            <Route path="admin/attendance" element={<Guard role="manager"><Hris><Attendance /></Hris></Guard>} />
+            <Route path="admin/payroll" element={<Guard role="owner"><Hris><Payroll /></Hris></Guard>} />
+            <Route path="admin/payroll/:id" element={<Guard role="owner"><Hris><PayrollRun /></Hris></Guard>} />
             <Route path="admin/settings" element={<Guard role="owner"><Settings /></Guard>} />
             <Route path="subscription" element={<Guard role="owner"><Subscription /></Guard>} />
             <Route path="*" element={<Navigate to="/" replace />} />

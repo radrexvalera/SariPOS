@@ -8,14 +8,15 @@ It is a subscription (SaaS) cloud app: a React web app hosted on **Netlify**, wi
 
 **Subscriptions**
 - Business owners sign up themselves at the site: email, then store name, type, their PIN and a plan. Every new store starts with a free trial (14 days by default).
-- Plans have a monthly price. Payments are recorded by hand for now (GCash, bank transfer, cash): the platform admin records each one, which extends the store's paid-until date.
+- Plans have a monthly price. Two to start: **POS** (₱599: register, back office, inventory, customers, staff PINs) and **POS + HRIS** (₱799: also the face time clock, attendance and payroll). A plan without HRIS hides those screens, and the database refuses punches, face enrollment, attendance and payroll for that store. Stores marked "never bill" get everything.
+- Payments are recorded by hand for now (GCash, bank transfer, cash): the platform admin records each one, which extends the store's paid-until date.
 - After the trial or paid period ends there is a grace period (7 days by default) with a "payment due" banner. Then the store is blocked: the database refuses its sales, time clock and back office until it pays. Its data is kept, and the owner can still sign in to see how to pay.
 - The owner's **Subscription** page shows the plan, status, payment instructions and payment history.
 
 **Platform console** (`/platform`, for the platform admin)
 - Stores: every store's plan, subscription status, net sales and last sale for any date range. Add a store for someone, change its plan, trial end or paid-until date, mark it "never bill", suspend it, reset the owner PIN, show its link and QR code.
 - Payments: record and delete payments; total collected for any date range.
-- Plans: name, monthly price, description; which plan new sign-ups get by default.
+- Plans: name, monthly price, description, whether HRIS is included; which plan new sign-ups get by default.
 - Settings: trial length, grace period, whether sign-ups are open, currency, time zone, and the payment instructions owners see.
 
 **Many stores, kept apart**
@@ -94,7 +95,7 @@ Wrong PINs are limited to 8 tries, then PIN entry on that device is locked for 5
 ### 3. First use
 
 1. Open the site, choose **Owner sign-in**, then **Create your account**. The first account becomes the platform admin and opens the platform console.
-2. In **Plans**, set your real plans and prices (the database starts with a placeholder "Standard ₱499"). In **Settings**, write the payment instructions owners will see (for example your GCash number) and check the trial and grace lengths.
+2. Check **Plans** (POS ₱599 and POS + HRIS ₱799 to start). In **Settings**, write the payment instructions owners will see (for example your GCash number) and check the trial and grace lengths.
 3. Owners now sign up on their own with **Start a free trial**. To set up a store for someone instead, use **Add store** with the owner's email; it becomes theirs when they sign up with that email.
 4. To link a phone or tablet, scan the store's QR code (owner: **Settings → Devices**; admin: the store in the platform console) or open its link. Staff then log in with their PIN.
 5. When an owner pays, open the store in the platform console and **Record payment**. Their paid-until date moves forward by the months paid.

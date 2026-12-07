@@ -26,9 +26,9 @@ const NAV = [
   ] },
   { section: 'People', items: [
     { to: '/admin/employees', label: 'Employees', icon: UserCog, role: 'manager' },
-    { to: '/admin/attendance', label: 'Attendance', icon: CalendarClock, role: 'manager' },
-    { to: '/admin/payroll', label: 'Payroll', icon: Banknote, role: 'owner' },
-    { to: '/my-time', label: 'My time card', icon: Clock, role: 'cashier' },
+    { to: '/admin/attendance', label: 'Attendance', icon: CalendarClock, role: 'manager', hris: true },
+    { to: '/admin/payroll', label: 'Payroll', icon: Banknote, role: 'owner', hris: true },
+    { to: '/my-time', label: 'My time card', icon: Clock, role: 'cashier', hris: true },
   ] },
   { section: 'Store', items: [
     { to: '/printer', label: 'Printer setup', icon: Printer, role: 'cashier' },
@@ -38,7 +38,7 @@ const NAV = [
 ];
 
 export default function Layout() {
-  const { user, settings, signOut, can, isAdmin, via, store, subscription } = useAuth();
+  const { user, settings, signOut, can, isAdmin, via, store, subscription, hris } = useAuth();
   // Remind managers and owners as the end of the trial or paid period gets close.
   const due = subscription && can('manager') && (subscription.status === 'past_due'
     || (['trial', 'active'].includes(subscription.status) && subscription.days_left <= (subscription.status === 'trial' ? 5 : 3)));
@@ -59,7 +59,7 @@ export default function Layout() {
       </div>
       <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => can(i.role));
+          const items = g.items.filter((i) => can(i.role) && (hris || !i.hris));
           if (!items.length) return null;
           return (
             <div key={g.section} className="mt-4">
@@ -76,7 +76,7 @@ export default function Layout() {
         {user.role === 'owner' && via !== 'account' && (
           <Link to="/account" className="mt-4 flex gap-3 rounded-lg border border-slate-700 px-3 py-2.5 text-xs text-slate-400 hover:text-white">
             <Mail size={16} className="mt-0.5 shrink-0" />
-            <span>Logged in with a PIN. <b className="text-slate-200">Sign in with email</b> for payroll, settings and devices.</span>
+            <span>Logged in with a PIN. <b className="text-slate-200">Sign in with email</b> for {hris ? "payroll, settings and devices" : "settings and devices"}.</span>
           </Link>
         )}
         {isAdmin && via === 'account' && (
@@ -84,11 +84,11 @@ export default function Layout() {
             <Building2 size={18} /> Platform console
           </Link>
         )}
-        <div className="mt-4">
+        {hris && <div className="mt-4">
           <a href="/timeclock" className="flex items-center gap-3 rounded-lg bg-slate-800 px-3 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">
             <ScanFace size={18} /> Open Time Clock
           </a>
-        </div>
+        </div>}
       </nav>
       <div className="flex items-center gap-3 border-t border-slate-800 px-4 py-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-semibold text-white">

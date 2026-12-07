@@ -375,14 +375,14 @@ function Plans({ data, onEdit }) {
           <h1 className="text-2xl font-bold text-slate-900">Plans</h1>
           <p className="text-sm text-slate-500">What stores pay per month. Hidden plans stay on the stores that have them but cannot be chosen at sign-up.</p>
         </div>
-        <button className="btn-primary" onClick={() => onEdit({ name: '', price: '', description: '', active: true, sort: data.plans.length + 1 })}><Plus size={16} /> Add plan</button>
+        <button className="btn-primary" onClick={() => onEdit({ name: '', price: '', description: '', active: true, hris: true, sort: data.plans.length + 1 })}><Plus size={16} /> Add plan</button>
       </div>
       <div className="card divide-y divide-slate-100 overflow-hidden">
         {data.plans.map((p) => (
           <button key={p.id} onClick={() => onEdit(p)} className={`flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-slate-50 ${p.active ? '' : 'opacity-60'}`}>
             <StoreIcon size={18} className="shrink-0 text-slate-400" />
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 font-semibold text-slate-900">{p.name}{!p.active && <span className="badge bg-slate-200 text-slate-600">Hidden</span>}{p.id === data.settings.default_plan_id && <span className="badge bg-brand-100 text-brand-800">Default</span>}</span>
+              <span className="flex items-center gap-2 font-semibold text-slate-900">{p.name}{p.hris ? <span className="badge bg-sky-100 text-sky-800">HRIS</span> : <span className="badge bg-slate-100 text-slate-600">POS only</span>}{!p.active && <span className="badge bg-slate-200 text-slate-600">Hidden</span>}{p.id === data.settings.default_plan_id && <span className="badge bg-brand-100 text-brand-800">Default</span>}</span>
               {p.description && <span className="block truncate text-xs text-slate-500">{p.description}</span>}
             </span>
             <span className="text-right text-sm"><b className="tabular-nums">{money(p.price)}</b>/mo<span className="block text-xs text-slate-500">{p.stores} store{p.stores === 1 ? '' : 's'}</span></span>
@@ -409,6 +409,7 @@ function PlanDialog({ plan, onClose, onSaved }) {
         <Field label="Price per month"><input className="input" type="number" min="0" step="any" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
         <Field label="Description (shown at sign-up)"><input className="input" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <Field label="Order"><input className="input max-w-24" type="number" value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value })} /></Field>
+        <Toggle checked={f.hris} onChange={(v) => setF({ ...f, hris: v })} label="Includes HRIS" hint="Face time clock, attendance and payroll. Without it the store gets the register, back office and staff PINs." />
         <Toggle checked={f.active} onChange={(v) => setF({ ...f, active: v })} label="Can be chosen at sign-up" />
         {f.id && <p className="text-xs text-slate-500">A new price applies to future payments. Recorded payments do not change.</p>}
       </div>
