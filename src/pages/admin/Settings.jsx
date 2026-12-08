@@ -17,9 +17,9 @@ function ListInput({ value, onChange }) {
   );
 }
 
-function Section({ title, desc, children }) {
+function Section({ id, title, desc, children }) {
   return (
-    <section className="card grid gap-6 p-6 md:grid-cols-[220px_1fr]">
+    <section id={id} className="card grid scroll-mt-4 gap-6 p-6 md:grid-cols-[220px_1fr]">
       <div>
         <h2 className="font-semibold text-slate-900">{title}</h2>
         {desc && <p className="mt-1 text-sm text-slate-500">{desc}</p>}
@@ -141,6 +141,10 @@ function Devices() {
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const link = data ? joinLink(data.join_code) : '';
   useEffect(() => { if (link) QRCode.toDataURL(link, { margin: 1, width: 360 }).then(setQr).catch(() => {}); }, [link]);
+  // Opened as /admin/settings#devices (e.g. from the setup guide): scroll here once it has loaded.
+  useEffect(() => {
+    if (data && window.location.hash === '#devices') document.getElementById('devices')?.scrollIntoView({ behavior: 'smooth' });
+  }, [data]);
 
   async function rotate() {
     if (!window.confirm('Make a new link? The old QR code and link stop working for new devices. Devices already linked keep working.')) return;
@@ -153,7 +157,7 @@ function Devices() {
   const copy = () => navigator.clipboard?.writeText(link).then(() => toast('Link copied'), () => toast(link));
 
   return (
-    <Section title="Devices" desc={`Phones, tablets and computers that open this store’s register${hris ? " and time clock" : ""}.`}>
+    <Section id="devices" title="Devices" desc={`Phones, tablets and computers that open this store’s register${hris ? " and time clock" : ""}.`}>
       {!data ? <Loading /> : (
         <>
           <div className="flex flex-col items-center gap-4 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-start">

@@ -205,6 +205,31 @@ export async function localSales(from, to) {
 }
 export const localSale = async (id) => (await readJournal()).find((s) => s.id === id) || null;
 
+/* ---------- Time clock without signal ---------- */
+export const saveClockStatus = (storeId, status) => idbSet(`clock:${storeId}`, status).catch(() => {});
+export const loadClockStatus = (storeId) => idbGet(`clock:${storeId}`);
+
+/** Whose PIN is this, among the PINs learned on this phone? (no lockout: it only picks a name to show) */
+export async function pinOwner(storeId, pin) {
+  if (!crypto?.subtle) return null;
+  for (const p of (await idbGet(`pins:${storeId}`)) || []) if ((await hashPin(pin, p.salt)) === p.hash) return p.employee;
+  return null;
+}
+
+/**
+ * Saves a time clock punch to upload later (sync_punch in 0014_offline_punch.sql).
+ * The server matches the face or PIN then and clocks the person in or out at this time.
+ */
+export async function savePunch({ method, descriptor, pin, photo, name }) {
+  const { storeId, client } = need();
+  const at = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const label = `Time clock · ${name || (method === 'face' ? 'face' : 'PIN')} · ${new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  await enqueue('punch', { id, method, at, photo: photo || null, ...(method === 'face' ? { descriptor } : { pin }) },
+    { client, label, meta: { store_id: storeId } });
+  return { id, at };
+}
+
 /** Called once the app knows it is online for this store. */
 export function whenOnline() {
   adoptServerShift();

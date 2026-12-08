@@ -2,13 +2,14 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ShoppingCart, Receipt, Wallet, BarChart3, Package, Tags, SlidersHorizontal, Percent, Boxes, Users, UserCog,
-  CalendarClock, Banknote, Settings, ScanFace, LogOut, Menu, X, Clock, History, Printer, Building2, Mail, CreditCard, AlertTriangle, KeyRound,
+  CalendarClock, Banknote, Settings, ScanFace, LogOut, Menu, X, Clock, History, Printer, Building2, Mail, CreditCard, AlertTriangle, KeyRound, ListChecks,
 } from 'lucide-react';
 import { useAuth } from './context';
 import { Loading } from './components/ui';
 import { subscriptionMessage } from './pages/Subscription';
 import PasswordDialog from './components/PasswordDialog';
 import SyncPill from './components/SyncPill';
+import { GuidePanel, GuideProvider, useGuide } from './setup/Guide';
 
 const NAV = [
   { section: 'Sell', items: [
@@ -36,6 +37,7 @@ const NAV = [
     { to: '/printer', label: 'Printer setup', icon: Printer, role: 'cashier' },
     { to: '/admin/settings', label: 'Settings', icon: Settings, role: 'owner' },
     { to: '/subscription', label: 'Subscription', icon: CreditCard, role: 'owner' },
+    { to: '/setup', label: 'Setup guide', icon: ListChecks, role: 'owner' },
   ] },
 ];
 
@@ -63,6 +65,25 @@ function BottomNav({ can, onMore }) {
 }
 
 export default function Layout() {
+  return <GuideProvider><Shell /></GuideProvider>;
+}
+
+/** Sidebar card while the store is still being set up. */
+function SetupCard() {
+  const g = useGuide();
+  if (!g?.enabled || !g.progress || g.progress.hidden || !g.remaining.length) return null;
+  const total = g.steps.length;
+  const count = total - g.remaining.length;
+  return (
+    <button onClick={() => g.show(g.remaining[0].id)} className="mt-3 w-full rounded-xl bg-slate-800 p-3 text-left hover:bg-slate-700">
+      <span className="flex items-center gap-2 text-sm font-semibold text-white"><ListChecks size={16} className="text-brand-400" /> Set up your store</span>
+      <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-700"><span className="block h-full rounded-full bg-brand-500" style={{ width: `${(count / total) * 100}%` }} /></span>
+      <span className="mt-1.5 block truncate text-xs text-slate-400">{count} of {total} done · Next: {g.remaining[0].title}</span>
+    </button>
+  );
+}
+
+function Shell() {
   const { user, settings, signOut, can, isAdmin, via, store, subscription, hris } = useAuth();
   // Remind managers and owners as the end of the trial or paid period gets close.
   const due = subscription && can('manager') && (subscription.status === 'past_due'
@@ -84,6 +105,7 @@ export default function Layout() {
         <button className="ml-auto rounded p-1 text-slate-400 hover:text-white lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
       </div>
       <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4">
+        <SetupCard />
         {NAV.map((g) => {
           const items = g.items.filter((i) => can(i.role) && (hris || !i.hris));
           if (!items.length) return null;
@@ -163,6 +185,7 @@ export default function Layout() {
         </main>
         <BottomNav can={can} onMore={() => setOpen(true)} />
       </div>
+      <GuidePanel />
       {password && <PasswordDialog onClose={() => setPassword(false)} />}
     </div>
   );

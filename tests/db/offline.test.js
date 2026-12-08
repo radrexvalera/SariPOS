@@ -217,3 +217,59 @@ describe('shift history', () => {
     expect(list.every((s) => 'device_name' in s)).toBe(true);
   });
 });
+
+describe('offline time clock', () => {
+  const face = (seed) => Array.from({ length: 128 }, (_, i) => Math.sin(i * seed) / 10);
+  const ago = (h) => new Date(Date.now() - h * 3600000).toISOString();
+  const punch = (n, over) => as(db, phoneB, (tx) => rpc(tx, 'sync_punch', [{ id: id(700 + n), ...over }]));
+
+  beforeAll(async () => {
+    await as(db, phoneA, async (tx) => {
+      await rpc(tx, 'pin_login', ['1234']);
+      await rpc(tx, 'enroll_face', [cashier.id, [face(1), face(1.01)], null]);
+      await rpc(tx, 'pin_logout');
+    });
+  });
+
+  it('clocks in by face and out by PIN at the times on the device', async () => {
+    const a = await punch(1, { method: 'face', descriptor: face(1.005), at: ago(5), photo: `${store.id}/x/in.jpg` });
+    expect(a).toMatchObject({ ok: true, action: 'in' });
+    const b = await punch(2, { method: 'pin', pin: '2222', at: ago(1) });
+    expect(b).toMatchObject({ ok: true, action: 'out' });
+    const r = await db.query('select * from public.attendance where employee_id = $1', [cashier.id]);
+    expect(r.rows).toHaveLength(1);
+    const rec = r.rows[0];
+    expect(Math.abs(new Date(rec.clock_in) - new Date(ago(5)))).toBeLessThan(60000);
+    expect(Math.abs(new Date(rec.clock_out) - new Date(ago(1)))).toBeLessThan(60000);
+    expect(rec).toMatchObject({ in_method: 'face', out_method: 'pin', in_photo: `${store.id}/x/in.jpg` });
+    expect(rec.notes).toMatch(/Offline/);
+  });
+
+  it('is idempotent on the punch id', async () => {
+    const again = await punch(2, { method: 'pin', pin: '2222', at: ago(1) });
+    expect(again).toMatchObject({ ok: true, action: 'out' });
+    const r = await db.query('select count(*)::int as n from public.attendance where employee_id = $1', [cashier.id]);
+    expect(r.rows[0].n).toBe(1);
+  });
+
+  it('keeps punches it cannot place for a manager to check', async () => {
+    expect(await punch(3, { method: 'face', descriptor: face(7), at: ago(4) })).toMatchObject({ ok: false, status: 'review', error: 'Face not recognised' });
+    expect(await punch(4, { method: 'pin', pin: '9898', at: ago(4) })).toMatchObject({ ok: false, error: 'Wrong PIN' });
+    expect(await punch(5, { method: 'pin', pin: '2222', at: ago(3) })).toMatchObject({ ok: false, error: 'Clashes with other punches' });
+    await fails(as(db, phoneB, async (tx) => { await rpc(tx, 'pin_logout'); return rpc(tx, 'punch_reviews'); }));
+    const list = await as(db, phoneA, async (tx) => {
+      await rpc(tx, 'pin_login', ['1234']);
+      return rpc(tx, 'punch_reviews');
+    });
+    expect(list.map((x) => x.reason)).toEqual(['Face not recognised', 'Wrong PIN', 'Clashes with other punches']);
+    expect(list[2].employee_name).toBe('Ana');
+    await as(db, phoneA, (tx) => rpc(tx, 'dismiss_punch_review', [list[0].id]));
+    expect(await as(db, phoneA, (tx) => rpc(tx, 'punch_reviews'))).toHaveLength(2);
+    await as(db, phoneA, (tx) => rpc(tx, 'pin_logout'));
+  });
+
+  it('refuses another store\'s photo and punch ids', async () => {
+    await fails(punch(6, { method: 'pin', pin: '2222', at: ago(0.5), photo: `${other.id}/x/a.jpg` }), /Invalid photo/);
+    await fails(as(db, outsider, (tx) => rpc(tx, 'sync_punch', [{ id: id(701), method: 'pin', pin: '5555' }])), /Invalid punch/);
+  });
+});

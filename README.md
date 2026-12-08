@@ -131,10 +131,12 @@ Database changes go in a new file in `supabase/migrations/` (never edit one that
   - The server keeps the prices the phone charged (a price change reaches a phone the next time it has signal).
   - PIN login without signal works for anyone who logged in on that phone with signal in the last 30 days (PINs are stored hashed, locked for 5 minutes after 8 wrong tries).
   - Each phone has its own shift and cash drawer.
-  - Needs signal: the first use of a phone, back office, refunds, open tickets, customers, reports, the time clock (offline time clock is next).
+  - Needs signal: the first use of a phone, back office, refunds, open tickets, customers, reports.
+- **Time clock without signal.** The time clock saves the punch on the device (time, photo, and the face data or PIN) and uploads it later through `sync_punch` (`0014_offline_punch.sql`). The server matches the face or PIN then, and clocks the person in or out at the time of the punch. Face recognition needs signal once on a device, to download its models. A punch the server cannot place (face not recognised, wrong PIN, clashes with other punches, older than 14 days) is kept under Attendance → Offline punches to check, with its photo.
+- **Setup guide.** Owners get a checklist (Store → Setup guide, `/setup`) that walks a new store from sign-up to its first sale, shift report and payroll. A floating panel shows each step's instructions on the page where it is done; most steps tick themselves from the store's data (`setup_progress` in `0015_setup_guide.sql`), the rest are ticked by hand. It opens by itself for a store with no sales yet. Philippine payroll deductions are off by default for new stores.
 - Face recognition uses face-api.js in the browser. It has no liveness check, so someone could hold up a photo of a coworker. Every punch photo is kept so managers can review it. Camera access needs HTTPS (Netlify provides it).
 - Statutory tables are in `shared/payroll.js`. Update them when SSS, PhilHealth, Pag-IBIG or BIR change their rates.
-- Not included yet: holiday and rest-day premiums, night differential, leave management, split payments, kitchen display, offline time clock, BIR-accredited receipts.
+- Not included yet: holiday and rest-day premiums, night differential, leave management, split payments, kitchen display, BIR-accredited receipts.
 
 ## Project layout
 

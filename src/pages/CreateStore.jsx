@@ -19,7 +19,7 @@ const peso = (cur, n) => `${cur}${Number(n).toLocaleString(undefined, { minimumF
 export default function CreateStore() {
   const { accountEmail, createMyStore, signOutAccount, me } = useAuth();
   const [opts, setOpts] = useState(null);
-  const [f, setF] = useState({ name: '', business_type: 'restaurant', owner_name: '', contact_phone: '', pin: '', plan_id: '', seed_sample: true, ph_statutory: true });
+  const [f, setF] = useState({ name: '', business_type: 'restaurant', owner_name: '', contact_phone: '', pin: '', plan_id: '', seed_sample: true, ph_statutory: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
@@ -108,10 +108,10 @@ export default function CreateStore() {
               </div>
             </div>
           )}
-          <div className="space-y-1 rounded-xl bg-slate-50 p-3">
+          {(f.business_type === 'coffee' || plan?.hris !== false) && <div className="space-y-1 rounded-xl bg-slate-50 p-3">
             {f.business_type === 'coffee' && <Toggle checked={f.seed_sample} onChange={set('seed_sample')} label="Start with a sample coffee menu" hint="You can edit or delete it later." />}
-            <Toggle checked={f.ph_statutory} onChange={set('ph_statutory')} label="Philippine payroll deductions" hint="SSS, PhilHealth, Pag-IBIG and withholding tax." />
-          </div>
+            {plan?.hris !== false && <Toggle checked={f.ph_statutory} onChange={set('ph_statutory')} label="Philippine payroll deductions" hint="SSS, PhilHealth, Pag-IBIG and withholding tax. Off by default; you can turn it on later in Settings." />}
+          </div>}
         </div>
 
         {error && <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}

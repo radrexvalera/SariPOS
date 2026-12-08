@@ -13,6 +13,7 @@ const Receipts = lazy(() => import('./pages/pos/Receipts'));
 const Shift = lazy(() => import('./pages/pos/Shift'));
 const MyTime = lazy(() => import('./pages/pos/MyTime'));
 const TimeClock = lazy(() => import('./pages/TimeClock'));
+const SetupGuide = lazy(() => import('./pages/SetupGuide'));
 const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
 const Items = lazy(() => import('./pages/admin/Items'));
 const Categories = lazy(() => import('./pages/admin/Categories'));
@@ -146,6 +147,7 @@ export default function App() {
             <Route path="admin/payroll/:id" element={<Guard role="owner"><Hris><PayrollRun /></Hris></Guard>} />
             <Route path="admin/settings" element={<Guard role="owner"><Settings /></Guard>} />
             <Route path="subscription" element={<Guard role="owner"><Subscription /></Guard>} />
+            <Route path="setup" element={<Guard role="owner"><SetupGuide /></Guard>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         )}

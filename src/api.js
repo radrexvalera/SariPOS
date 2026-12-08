@@ -6,7 +6,7 @@
 import { db } from './lib/supabase';
 import { analyseRecord, computePay, parseLocalDate, PERIOD_SHARE } from '../shared/payroll.js';
 import { withDefaults } from '../shared/settings.js';
-import { isNetworkError } from './offline/net';
+import { isNetworkError, isOnline } from './offline/net';
 import * as floor from './offline/floor';
 
 let session = { store: null };
@@ -372,14 +372,24 @@ const ROUTES = [
   ['GET', '/attendance', async (_, __, q) => signPhotos(withMinutes(await rpc('list_attendance', {
     p_from: q.get('from'), p_to: q.get('to'), p_employee: q.get('employee_id') || null, p_mine: false,
   })), ['in_photo', 'out_photo'])],
+  ['GET', '/attendance/reviews', async () => signPhotos(await rpc('punch_reviews'), ['photo'])],
+  ['POST', '/attendance/reviews/:id/dismiss', async ({ id }) => { await rpc('dismiss_punch_review', { p_id: id }); return OK; }],
   ['GET', '/attendance/mine', async () => withMinutes(await rpc('list_attendance', { p_mine: true }))],
   ['POST', '/attendance', (_, b) => rpc('save_attendance', { p: b })],
   ['PUT', '/attendance/:id', ({ id }, b) => rpc('save_attendance', { p: { ...b, id } })],
   ['DELETE', '/attendance/:id', async ({ id }) => { check(await table('attendance').delete().eq('id', id)); return OK; }],
 
   ['GET', '/timeclock/status', async () => {
-    const s = await rpc('timeclock_status');
-    await signPhotos(s.on_duty, ['face_photo']);
+    let s;
+    try {
+      s = await rpc('timeclock_status');
+    } catch (e) {
+      if (!isNetworkError(e)) throw e;
+      const last = await floor.loadClockStatus(session.store?.id);
+      return { on_duty: [], enrolled: 0, ...last, offline: true, cached: Boolean(last) };
+    }
+    floor.saveClockStatus(session.store?.id, { ...s, on_duty: s.on_duty.map((x) => ({ ...x, face_photo: null })) });
+    await signPhotos(s.on_duty, ['face_photo']).catch(() => {});
     return s;
   }],
   ['POST', '/timeclock/identify', async (_, b) => {
@@ -388,7 +398,20 @@ const ROUTES = [
     return r;
   }],
   ['POST', '/timeclock/punch', async (_, b) => {
-    const r = okOrThrow(await rpc('timeclock_punch', { p: { ...b, photo: await uploadPhoto(b.photo) } }));
+    // No signal: keep the punch on this device; the server matches it when it uploads.
+    const offline = async () => {
+      const name = b.method === 'pin' ? (await floor.pinOwner(session.store?.id, b.pin))?.name : b.name;
+      const saved = await floor.savePunch({ ...b, name });
+      return { offline: true, time: saved.at, employee: name ? { name } : null };
+    };
+    if (!isOnline()) return offline();
+    let r;
+    try {
+      r = okOrThrow(await rpc('timeclock_punch', { p: { ...b, photo: await uploadPhoto(b.photo) } }));
+    } catch (e) {
+      if (isNetworkError(e)) return offline();
+      throw e;
+    }
     if (r.record && r.employee) {
       const x = analyseRecord(r.action === 'out' ? r.record : { ...r.record, clock_out: null }, r.employee, session.settings);
       r.late_minutes = r.action === 'in' ? x.lateMin : 0;
@@ -468,6 +491,8 @@ const ROUTES = [
 
   /* subscription and sign-up (store owners) */
   ['GET', '/subscription', () => rpc('my_subscription')],
+  ['GET', '/setup/progress', () => rpc('setup_progress')],
+  ['PUT', '/setup/guide', (_, b) => rpc('setup_guide_save', { p: b })],
   ['GET', '/signup-options', () => rpc('signup_options')],
   ['POST', '/my-store', (_, b) => rpc('create_my_store', { p: b })],
 
@@ -496,7 +521,10 @@ async function request(method, path, body) {
     if (!m) continue;
     const params = Object.fromEntries(r.names.map((n, i) => [n, decodeURIComponent(m[i + 1])]));
     try {
-      return await r.handler(params, body || {}, url.searchParams);
+      const result = await r.handler(params, body || {}, url.searchParams);
+      // Something changed: the setup guide re-checks its progress.
+      if (method !== 'GET' && typeof window !== 'undefined') window.dispatchEvent(new Event('sarappos:changed'));
+      return result;
     } catch (e) {
       throw e instanceof Error ? Object.assign(e, { message: friendly(e) }) : new Error(friendly(e));
     }

@@ -156,7 +156,7 @@ function AddStore({ data, onClose, onSaved }) {
   const toast = useToast();
   const [f, setF] = useState({
     name: '', business_type: 'restaurant', owner_name: '', owner_email: '', pin: '', contact_phone: '', notes: '',
-    plan_id: data.settings.default_plan_id || '', trial_days: data.settings.trial_days, billing_exempt: false, seed_sample: false, ph_statutory: true,
+    plan_id: data.settings.default_plan_id || '', trial_days: data.settings.trial_days, billing_exempt: false, seed_sample: false, ph_statutory: false,
   });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));

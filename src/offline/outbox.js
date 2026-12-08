@@ -33,7 +33,21 @@ export function onOutboxChange(fn) {
 /** Called after an entry of this kind was uploaded. */
 export const onUploaded = (kind, fn) => done.set(kind, fn);
 
-const RPC = { sale: 'sync_sale', shift: 'sync_shift' };
+const RPC = { sale: 'sync_sale', shift: 'sync_shift', punch: 'sync_punch' };
+
+/** A time clock punch carries its photo as a data URL: put it in storage first (once). */
+async function uploadPunchPhoto(c, e) {
+  const photo = e.payload.photo;
+  if (!photo?.startsWith('data:')) return;
+  const blob = await (await fetch(photo)).blob();
+  const path = `${e.meta?.store_id}/${e.payload.at.slice(0, 10)}/${e.payload.id}.jpg`;
+  let { error } = await c.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
+  if (error && isNetworkError(error)) throw error;
+  if (error && /exists|duplicate/i.test(`${error.message} ${error.error || ''}`)) error = null;  // uploaded on an earlier try
+  if (error) console.warn('Punch photo upload failed', error);
+  e.payload.photo = error ? null : path;
+  await save();
+}
 
 /**
  * Adds an upload. client: 'device' or 'account' (the login that made it).
@@ -51,6 +65,7 @@ async function send(e) {
   const c = e.client === 'account' ? account : device;
   const { data: { session } } = await c.auth.getSession();
   if (!session) throw new Error(e.client === 'account' ? 'Sign in with email again to upload this.' : 'This device is no longer linked to the store.');
+  if (e.kind === 'punch') await uploadPunchPhoto(c, e);
   const { data, error } = await c.rpc(RPC[e.kind], { p: e.payload });
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return data;
