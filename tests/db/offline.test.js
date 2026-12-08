@@ -208,3 +208,12 @@ describe('VAT on/off', () => {
     await db.query(`update public.store_settings set data = data || '{"tax_enabled": true, "tax_rate": 0, "tax_inclusive": true}' where store_id = $1`, [store.id]);
   });
 });
+
+describe('shift history', () => {
+  it('names the device that ran each shift', async () => {
+    await db.query(`update public.devices set name = 'Counter phone' where user_id = $1`, [phoneA]);
+    const list = await as(db, phoneB, async (tx) => { await rpc(tx, 'pin_login', ['1234']); return rpc(tx, 'shift_list'); });
+    expect(list.find((s) => s.id === id(900)).device_name).toBe('Counter phone');
+    expect(list.every((s) => 'device_name' in s)).toBe(true);
+  });
+});

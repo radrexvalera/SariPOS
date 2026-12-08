@@ -30,7 +30,7 @@ function Section({ title, desc, children }) {
 }
 
 export default function Settings() {
-  const { settings, setSettings } = useAuth();
+  const { settings, setSettings, hris } = useAuth();
   const toast = useToast();
   const [f, setF] = useState(settings);
   const [busy, setBusy] = useState(false);
@@ -49,7 +49,7 @@ export default function Settings() {
     <div className="mx-auto max-w-4xl space-y-5 pb-20">
       <PageHeader title="Settings" actions={<button className="btn-primary" onClick={save} disabled={busy}>{busy ? <Spinner /> : 'Save changes'}</button>} />
 
-      <Section title="Business" desc="Shown on receipts and payslips.">
+      <Section title="Business" desc={hris ? "Shown on receipts and payslips." : "Shown on receipts."}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Business name" className="sm:col-span-2"><input className="input" value={f.store_name} onChange={set('store_name')} /></Field>
           <Field label="Type of business">
@@ -93,6 +93,7 @@ export default function Settings() {
         <Field label="Footer text"><textarea className="input" rows={2} value={f.receipt_footer} onChange={set('receipt_footer')} /></Field>
       </Section>
 
+      {hris && <>
       <Section title="Time clock & attendance" desc="Used to compute late, undertime and overtime.">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Grace period (minutes)" hint="Clock-ins within this time are not late."><input className="input" type="number" min="0" value={f.grace_minutes} onChange={set('grace_minutes', true)} /></Field>
@@ -121,6 +122,7 @@ export default function Settings() {
         <Toggle checked={f.ph_statutory} onChange={set('ph_statutory')} label="Philippine statutory deductions"
           hint="SSS (5% employee share, MSC ₱5,000–₱35,000), PhilHealth (2.5%), Pag-IBIG (2%, max ₱200) and TRAIN withholding tax. Turn off outside the Philippines." />
       </Section>
+      </>}
 
       <div className="flex justify-end"><button className="btn-primary" onClick={save} disabled={busy}>{busy ? <Spinner /> : 'Save changes'}</button></div>
 
@@ -132,7 +134,7 @@ export default function Settings() {
 /** Link phones and tablets to this store, and see or remove the linked ones. */
 function Devices() {
   const toast = useToast();
-  const { me } = useAuth();
+  const { me, hris } = useAuth();
   const [data, setData] = useState(null);
   const [qr, setQr] = useState('');
   const load = () => api.get('/devices').then(setData).catch((e) => toast(e.message, 'error'));
@@ -151,7 +153,7 @@ function Devices() {
   const copy = () => navigator.clipboard?.writeText(link).then(() => toast('Link copied'), () => toast(link));
 
   return (
-    <Section title="Devices" desc="Phones, tablets and computers that open this store’s register and time clock.">
+    <Section title="Devices" desc={`Phones, tablets and computers that open this store’s register${hris ? " and time clock" : ""}.`}>
       {!data ? <Loading /> : (
         <>
           <div className="flex flex-col items-center gap-4 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-start">

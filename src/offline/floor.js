@@ -22,6 +22,8 @@ export const saveMe = (uid, me) => idbSet(`me:${uid}`, me).catch(() => {});
 export const loadMe = (uid) => idbGet(`me:${uid}`);
 export const saveCatalog = (storeId, catalog) => idbSet(`catalog:${storeId}`, catalog).catch(() => {});
 export const loadCatalog = (storeId) => idbGet(`catalog:${storeId}`);
+export const saveCustomers = (storeId, list) => idbSet(`customers:${storeId}`, list).catch(() => {});
+export const loadCustomers = (storeId) => idbGet(`customers:${storeId}`);
 
 /* ---------- Who is logged in at the register on this phone ---------- */
 export const getFloorUser = (storeId, uid) => idbGet(`user:${storeId}:${uid}`);

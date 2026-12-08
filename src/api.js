@@ -283,7 +283,21 @@ const ROUTES = [
   ['PUT', '/deals/:id', ({ id }, b) => one(table('deals').update(dealFields(b)).eq('id', id))],
   ['DELETE', '/deals/:id', async ({ id }) => { check(await table('deals').delete().eq('id', id)); return OK; }],
 
-  ['GET', '/customers', (_, __, q) => rpc('list_customers', { p_q: q.get('q') || '' })],
+  ['GET', '/customers', async (_, __, q) => {
+    // The full list is kept on the phone, so the register can attach a customer without signal.
+    const text = q.get('q') || '';
+    const storeId = session.store?.id;
+    try {
+      const list = await rpc('list_customers', { p_q: text });
+      if (!text && storeId) floor.saveCustomers(storeId, list);
+      return list;
+    } catch (e) {
+      const saved = isNetworkError(e) && storeId ? await floor.loadCustomers(storeId) : null;
+      if (!saved) throw e;
+      const t = text.toLowerCase();
+      return Object.assign(saved.filter((c) => !t || [c.name, c.phone, c.email].some((v) => (v || '').toLowerCase().includes(t))), { offline: true });
+    }
+  }],
   ['POST', '/customers', (_, b) => one(table('customers').insert(customerFields(b)))],
   ['PUT', '/customers/:id', ({ id }, b) => one(table('customers').update(customerFields(b)).eq('id', id))],
   ['DELETE', '/customers/:id', async ({ id }) => { check(await table('customers').delete().eq('id', id)); return OK; }],

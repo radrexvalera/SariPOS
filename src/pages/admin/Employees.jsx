@@ -83,7 +83,8 @@ export default function Employees() {
 function EmployeeForm({ emp, settings, hris, onClose, onSaved }) {
   const toast = useToast();
   const { user } = useAuth();
-  const [f, setF] = useState(emp);
+  // Without HRIS there is no time clock, so new people start as cashiers.
+  const [f, setF] = useState(() => (!hris && !emp.id && emp.role === 'staff' ? { ...emp, role: 'cashier' } : emp));
   const [tab, setTab] = useState('profile');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e?.target ? e.target.value : e });
@@ -102,7 +103,10 @@ function EmployeeForm({ emp, settings, hris, onClose, onSaved }) {
     } catch (e) { toast(e.message, 'error'); setBusy(false); }
   }
 
-  const roles = Object.entries(ROLES).filter(([r]) => user.role === 'owner' || ['staff', 'cashier'].includes(r) || r === emp.role);
+  const roles = Object.entries(ROLES)
+    .filter(([r]) => user.role === 'owner' || ['staff', 'cashier'].includes(r) || r === emp.role)
+    .filter(([r]) => hris || r !== 'staff' || emp.role === 'staff')
+    .map(([r, l]) => [r, hris ? l : l.replace(' incl. payroll', '')]);
   return (
     <Modal title={emp.id ? emp.name : 'New employee'} size="lg" onClose={onClose} footer={
       <>

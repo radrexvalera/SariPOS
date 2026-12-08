@@ -128,6 +128,7 @@ export function AuthProvider({ children }) {
   const level = me?.level ?? -99;
   const employee = me?.employee || null;
   const loggedIn = Boolean(me?.store?.active && employee && level >= 0);
+  const hris = me?.subscription ? me.subscription.hris !== false : true;
 
   const value = {
     ...state,
@@ -141,7 +142,7 @@ export function AuthProvider({ children }) {
     /** {status: free|trial|active|past_due|expired, plan, due_date, days_left, ...} */
     subscription: me?.subscription || null,
     blocked: me?.subscription?.status === 'expired',
-    hris: me?.subscription ? me.subscription.hris !== false : true,   // time clock, attendance, payroll
+    hris,   // time clock, attendance, payroll
     via: state.viaAccount ? 'account' : me?.via || null,
     can: (role) => loggedIn && level >= ROLE_LEVEL[role],
 
@@ -171,9 +172,13 @@ export function AuthProvider({ children }) {
         offlinePin = null;
         apply(result, {});
       } catch (e) {
+        // Without HRIS there is no time clock to send staff to.
+        if (!hris && /Use the Time Clock/.test(e.message)) throw new Error('This employee has no register access. The owner can change their role to Cashier under Employees.');
         if (!isNetworkError(e) || !storeId || !uid) throw e;
         // No signal: check the PIN against the ones learned on this phone.
-        const emp = await checkPinOffline(storeId, pin);
+        const emp = await checkPinOffline(storeId, pin).catch((err) => {
+          throw (!hris && /Use the Time Clock/.test(err.message)) ? new Error('This employee has no register access. The owner can change their role to Cashier under Employees.') : err;
+        });
         await setFloorUser(storeId, uid, emp);
         offlinePin = { employeeId: emp.id, pin };
         apply({ ...me, employee: emp, level: Math.min(2, ROLE_LEVEL[emp.role] ?? -1) }, { offline: true });

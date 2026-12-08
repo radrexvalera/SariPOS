@@ -19,13 +19,13 @@ export default function Shifts() {
         {!list ? <Loading /> : list.length === 0 ? <Empty icon={History} title="No shifts yet" /> : (
           <div className="overflow-x-auto">
             <table className="table">
-              <thead><tr><th>#</th><th>Opened</th><th>Closed</th><th className="text-right">Net sales</th><th className="text-right">Expected cash</th><th className="text-right">Actual</th><th className="text-right">Difference</th><th /></tr></thead>
+              <thead><tr><th>Register</th><th>Opened</th><th>Closed</th><th className="text-right">Net sales</th><th className="text-right">Expected cash</th><th className="text-right">Actual</th><th className="text-right">Difference</th><th /></tr></thead>
               <tbody>
                 {list.map((s) => {
                   const diff = s.closed_at ? s.actual_cash - s.expected_cash : null;
                   return (
                     <tr key={s.id}>
-                      <td className="font-medium">{s.id}</td>
+                      <td className="font-medium">{s.device_name || 'Store'}</td>
                       <td className="whitespace-nowrap">{dateTime(s.opened_at)}<br /><span className="text-xs text-slate-500">{s.opened_by_name}</span></td>
                       <td className="whitespace-nowrap">{s.closed_at ? <>{dateTime(s.closed_at)}<br /><span className="text-xs text-slate-500">{s.closed_by_name}</span></> : <span className="badge bg-brand-100 text-brand-800">Open</span>}</td>
                       <td className="text-right tabular-nums">{money(s.totals.net)}</td>
